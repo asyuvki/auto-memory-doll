@@ -331,8 +331,13 @@
     gwWrite.disabled = busy || missing.length > 0;
     $('gwHint').textContent = missing.length && gwMode !== 'reply' ? 'Tell me what it\'s about' : '';   // Reply's boxes speak for themselves
   }
+  // Each mode keeps its own answers: switching saves the boxes for the mode you leave and fills in the new one's.
+  const gwValues = {};
+  function gwSave() { gwValues[gwMode] = Object.fromEntries(Object.keys(gw).map(k => [k, gw[k].value])); }
+  function gwLoad() { const v = gwValues[gwMode] || {}; Object.keys(gw).forEach(k => { gw[k].value = v[k] || ''; }); }
   function setGwMode(id, focus) {
-    gwMode = id; lsSet(K.gwMode, id); gwRender();
+    if (id !== gwMode) { gwSave(); gwMode = id; gwLoad(); }
+    lsSet(K.gwMode, id); gwRender();
     if (focus) gwFirstEmpty().focus();
   }
   $('gwModes').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => setGwMode(b.dataset.mode, true)));
@@ -724,9 +729,10 @@
         typingJob++;
         if (item.fields && isGhost(item.mode)) {
           // A Ghostwrite letter: reopen the Ghostwrite tab with the same answers.
+          gwSave();   // keep what was in the current mode's boxes
+          gwMode = item.mode; lsSet(K.gwMode, item.mode);
           Object.keys(gw).forEach(k => { gw[k].value = item.fields[k] || ''; });
           gwState.kind = item.fields.kind || 'chat';
-          gwMode = item.mode; lsSet(K.gwMode, item.mode);
           const key = gwKey();
           gwState.tone[key] = item.fields.tone; gwState.length[key] = item.fields.length;
           setCat('ghostwrite', false);
