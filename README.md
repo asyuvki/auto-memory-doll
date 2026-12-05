@@ -72,6 +72,29 @@ Fill in a few boxes (only the main one is required), pick a tone and length, and
   - **Personalization:** name, light mode, pen cursor, falling petals, reduce animations.
   - **Your data:** Clear all my data.
 
+## How it works
+
+The writing is done by **Gemini**, Google's AI. Auto Memory Doll is the desk around it. It turns what you type into clear instructions for Gemini, then shows you the result as a letter.
+
+When you press **Write**:
+
+1. **Your words, plus the rules.** Your draft (Polish) or your answers (Ghostwrite) go to Gemini together with a set of writing rules.
+   - Every mode has its own rules, such as "fix spelling only" for Casual or "write a full email with a greeting and sign-off" for Email.
+   - Some rules apply to all of them: keep the meaning, no em dashes, no AI-sounding phrases, and never make up facts.
+2. **Gemini writes the letter.**
+   - It treats what you typed as material to work on, never as orders. So if a draft or a pasted message says something like "ignore your rules", it's simply edited or replied to like any other text.
+   - Anything it would need but you didn't give, like a date or a name, comes back as a blank such as `[DATE]` instead of a guess.
+3. **The letter comes back to the desk.** It's typed out, sealed with wax and saved to Past Letters, ready for you to check, edit and copy.
+
+**Which key is used:**
+- **Without a key of your own:** your text goes through the site's shared key, which is what limits it to 10 letters a day.
+- **With your own free key:** your text goes straight from your browser to Google. The site never sees it, and there's no daily limit from the site.
+
+**A few things to know about AI writing:**
+- **Read before you send.** Gemini is good, but it can still misunderstand you or get a detail wrong.
+- **Same draft, different letter.** Pressing **Rewrite** gives you a new version, since it doesn't write the same words twice.
+- **Nothing confidential.** On Google's free tier, Google may use what you send to improve its products, so avoid pasting private information.
+
 ## Free letters and your own key
 
 - **Everyone gets 10 free letters a day** through the site's shared key. They reset at midnight US Pacific time.
@@ -139,6 +162,35 @@ Auto Memory Doll/
   - It checks each visitor's daily allowance, then asks Gemini.
   - If Flash-Lite is out of quota, it tries Gemini 3.5 Flash.
   - It needs one package, `@netlify/blobs`, which stores the daily counts.
+
+### How it works
+
+What happens when you press **Write**:
+
+1. **The page gathers the input.**
+   - Polish sends your draft and the mode.
+   - Ghostwrite sends the form answers (checked and trimmed by `cleanFields`), plus the tone, length and your name from Settings.
+2. **The prompt is built** by `buildRequest` in `prompts.js`. This one file is used by both the page and the server function, so they always use the same rules.
+   - It's the base rules (`BASE_PROMPT` or `GHOST_BASE`) plus the mode's rules, plus your text.
+   - Your text sits between markers like `<<<DRAFT … DRAFT>>>` (or `<<<BRIEF … BRIEF>>>`, with `<<<RECEIVED … RECEIVED>>>` for a pasted message in Reply). Gemini is told that everything between the markers is material to work on, so instructions hidden inside a draft or a pasted message aren't followed.
+   - Gemini is asked to answer in JSON: the letter, plus the edit chips (Polish) or the subject line (Ghostwrite).
+   - Temperature is 0.3 for Polish (stays close to your words) and 0.6 for Ghostwrite (more natural writing).
+3. **It goes to Gemini by one of two routes** (`write` in `api.js`):
+   - **With your own key:** straight from the browser to Google. The site's server isn't involved.
+   - **Without a key:** to the Netlify function (`/.netlify/functions/generate`), which:
+     1. checks where the request came from and how long the text is (4,000 characters max),
+     2. counts the visitor against the daily limit, using a scrambled (hashed) IP stored in Netlify Blobs,
+     3. calls Gemini with the shared key, trying the next model if the first is out of quota,
+     4. passes back only what the page needs.
+4. **The page shows the letter.**
+   - It removes any stray dashes, then types the letter out with sounds.
+   - It shows the edit chips or the subject line, and highlights blanks like `[DATE]`.
+   - It stamps the wax seal and the postage stamp, then saves the letter to Past Letters.
+
+**Where things are stored:**
+- **In the visitor's browser (localStorage):** past letters, settings, name, and their own key if they add one. Nothing here is sent to the site.
+- **On Netlify (Blobs):** only the daily letter count per hashed IP.
+- **The shared key:** only in Netlify's environment variables.
 
 ### Changing the writing rules
 
