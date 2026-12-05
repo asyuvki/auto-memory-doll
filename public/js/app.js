@@ -281,6 +281,28 @@
   };
   [draft, 'gwGot', 'gwTo', 'gwAbout', 'gwDetails'].forEach(el => (typeof el === 'string' ? $(el) : el).addEventListener('keydown', keyClick));
 
+  // Button sounds: a soft wooden tap on click, a fainter tick on hover (hover only with a mouse).
+  // The Write buttons and the postage stamp are left out: they already have their own sounds.
+  const UI_SEL = 'button, a[href], [role="tab"], [role="radio"], [role="menuitemradio"], summary, label.check, select';
+  const UI_SKIP = '#fixBtn, #gwWrite, .postage';
+  const uiTarget = (el) => {
+    const t = el && el.closest && el.closest(UI_SEL);
+    return t && !t.matches(UI_SKIP) && !t.disabled && t.getAttribute('aria-disabled') !== 'true' ? t : null;
+  };
+  let uiReady = false;   // browsers only allow sound after the first click or key press
+  const unlockUi = () => { uiReady = true; uiAudio(); };
+  document.addEventListener('pointerdown', unlockUi, { once: true, capture: true });
+  document.addEventListener('keydown', unlockUi, { once: true, capture: true });
+  document.addEventListener('click', (e) => { if (uiTarget(e.target)) uiSound('click'); }, true);
+  const canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (canHover) {
+    document.addEventListener('pointerover', (e) => {
+      if (!uiReady) return;
+      const t = uiTarget(e.target);
+      if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) uiSound('hover');   // once per element, not per child
+    });
+  }
+
   /* ---------- Category tabs: Polish (edit what you wrote) and Ghostwrite (written for you) ---------- */
   const polishForm = $('polishForm'), ghostForm = $('ghostForm');
   function setCat(c, focus) {
@@ -332,6 +354,7 @@
     $('gwModes').querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === gwMode)));
     $('gwKind').hidden = gwMode !== 'reply';
     $('gwKind').querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === gwState.kind)));
+    moveThumb($('gwModes')); moveThumb($('gwKind'));
     ghostForm.querySelectorAll('.gw-field').forEach(el => { el.hidden = !m.fields.includes(el.dataset.f); });
     $('gwAboutLabel').innerHTML = esc(ABOUT[gwMode][0]) + (m.required.includes('about') ? '' : ' <em>optional</em>');
     gw.about.placeholder = ABOUT[gwMode][1];
@@ -340,10 +363,24 @@
     gwCheck();
     Object.values(gw).forEach(gwGrow);
   }
+  // The Email / Message / Reply switch: a highlight that slides to the chosen option.
+  function moveThumb(seg) {
+    if (seg.hidden || seg.closest('[hidden]')) return;
+    let thumb = seg.querySelector('.seg-thumb');
+    const first = !thumb;
+    if (first) { thumb = document.createElement('span'); thumb.className = 'seg-thumb'; thumb.setAttribute('aria-hidden', 'true'); seg.prepend(thumb); }
+    const on = seg.querySelector('[aria-checked="true"]');
+    if (!on) return;
+    if (first || !thumb.offsetWidth) thumb.classList.add('no-anim');   // first placement jumps straight there
+    thumb.style.width = on.offsetWidth + 'px';
+    thumb.style.transform = `translateX(${on.offsetLeft - 3}px)`;
+    void thumb.offsetWidth; thumb.classList.remove('no-anim');
+  }
+  window.addEventListener('resize', () => { moveThumb($('gwModes')); moveThumb($('gwKind')); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveThumb($('gwModes')); moveThumb($('gwKind')); });
   function gwCheck() {
     const missing = MODES[gwMode].required.filter(k => !gw[k].value.trim());
     gwWrite.disabled = busy || missing.length > 0;
-    $('gwHint').textContent = missing.length && gwMode !== 'reply' ? 'Tell me what it\'s about' : '';   // Reply's boxes speak for themselves
   }
   // Each mode keeps its own answers: switching saves the boxes for the mode you leave and fills in the new one's.
   const gwValues = {};
@@ -501,17 +538,27 @@
   postage.addEventListener('animationend', () => postage.classList.remove('stamp'));
   const OFFICIAL_SITE = 'https://tv.violet-evergarden.jp/';
   function openOfficial() {
-    if (!postage.classList.contains('show')) return;
+    if (!postage.classList.contains('show') || postage.classList.contains('calm')) return;
     window.open(OFFICIAL_SITE, '_blank', 'noopener');
   }
   postage.addEventListener('click', openOfficial);
   postage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOfficial(); } });
+  // Easter egg: the "yo calm" letter gets the Calmity photo instead of the Violet stamp (and it isn't a link).
+  const STAMP = { src: postage.getAttribute('src'), alt: postage.alt, title: postage.title };
+  function setPostage(calm) {
+    postage.classList.toggle('calm', calm);
+    postage.src = calm ? 'assets/decals/calm.png' : STAMP.src;
+    postage.alt = calm ? 'Calmity' : STAMP.alt;
+    postage.title = calm ? 'Calmity' : STAMP.title;
+    if (calm) postage.removeAttribute('role'); else postage.setAttribute('role', 'link');
+  }
+  const isYoCalm = t => t.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim() === 'yo calm';
   function hideSeal() { seal.classList.remove('show', 'stamp'); postage.classList.remove('show', 'stamp'); postage.tabIndex = -1; }
   function showPostage(animate) {
     postage.classList.remove('show', 'stamp');
     void postage.getBoundingClientRect();
     postage.classList.add('show');
-    postage.tabIndex = 0;
+    postage.tabIndex = postage.classList.contains('calm') ? -1 : 0;
     if (animate) {
       if (!reducedMotion) postage.classList.add('stamp');
       if (sfxOn()) setTimeout(() => SND.stamp.play(0.8), reducedMotion ? 0 : 180);
@@ -595,6 +642,13 @@
     showError(''); showChanges([]); hideSeal(); setSubject(''); output.value = ''; renderMarks(); setBusy(true); showLetter(true);
     autoFollow = true;
     copyWarned = false;
+    const calm = cat === 'polish' && isYoCalm(input);
+    setPostage(calm);
+    if (calm) {
+      // Easter egg: no call to Gemini, no letter used, not saved to Past Letters.
+      setTimeout(() => { setBusy(false); typeOut('wassup', () => finishLetter([])); }, 500);
+      return;
+    }
     try {
       const r = await write(input, m);
       setBusy(false);
@@ -690,6 +744,7 @@
     nameInput.value = lsGet(K.name, '');
     $('sfxInput').checked = lsGet(K.sfx, '1') === '1';
     $('keysInput').checked = lsGet(K.keys, '1') === '1';
+    $('uiInput').checked = lsGet(K.ui, '1') === '1';
     $('cursorInput').checked = lsGet(K.cursor, '1') === '1';
     volInput.value = lsGet(K.vol, '60'); $('volVal').textContent = volInput.value + '%';
     let saved = [];
@@ -719,6 +774,7 @@
     typeGreeting(false);   // retype the greeting with the new name
     lsSet(K.sfx, $('sfxInput').checked ? '1' : '0');
     lsSet(K.keys, $('keysInput').checked ? '1' : '0');
+    lsSet(K.ui, $('uiInput').checked ? '1' : '0');
     lsSet(K.vol, volInput.value);
     lsSet(K.cursor, $('cursorInput').checked ? '1' : '0');
     renderSound(); applyCursor();
@@ -727,7 +783,7 @@
     if (runAfterSave && key) { runAfterSave = false; run(); }
   });
 
-  /* ---------- Letters (history) — these ARE kept ---------- */
+  /* ---------- Past Letters (history), these ARE kept ---------- */
   function renderHistory() {
     const h = getHistory();
     historyList.innerHTML = '';
@@ -755,7 +811,7 @@
           if (MODE_IDS.includes(item.mode)) setMode(item.mode);
           setCat('polish', false);
         }
-        output.value = item.output; grow(output); renderMarks(); setSubject(item.subject); copyWarned = false;
+        output.value = item.output; grow(output); renderMarks(); setSubject(item.subject); copyWarned = false; setPostage(false);
         showChanges(item.changes); showError(''); showLetter(true); stampSeal(false);
         historyDlg.close();
       });
@@ -781,14 +837,14 @@
   $('keyGuideLink').addEventListener('click', (e) => { e.preventDefault(); openKeyGuide(); });
   function closeAllDialogs() { document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
 
-  /* ---------- Desk objects: typewriter = main page, book = letters, envelope = info ---------- */
+  /* ---------- Desk objects: typewriter = main page, letter = past letters, book = info ---------- */
   $('peekTypewriter').addEventListener('click', () => {
     closeAllDialogs(); closeMenu();
     window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
     draft.focus({ preventScroll: true });
   });
-  $('peekBook').addEventListener('click', openHistory);
-  $('peekLetter').addEventListener('click', openInfo);
+  $('peekBook').addEventListener('click', openInfo);
+  $('peekLetter').addEventListener('click', openHistory);
   $('closeHistory').addEventListener('click', () => historyDlg.close());
   $('clearHistory').addEventListener('click', () => { lsDel(K.history); renderHistory(); });
 

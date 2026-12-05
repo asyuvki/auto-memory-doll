@@ -26,8 +26,8 @@
 <div class="reveal" id="reveal" aria-hidden="true"></div>
 <div class="petals" id="petals" aria-hidden="true"></div>
 <button class="peek peek-typewriter" id="peekTypewriter" type="button" data-label="Write" aria-label="Write: go to the main page"><img src="assets/decals/typewriter-web.png" alt="" draggable="false"></button>
-<button class="peek peek-book" id="peekBook" type="button" data-label="Letters" aria-label="Open your letters"><img src="assets/decals/book.png" alt="" draggable="false"></button>
-<button class="peek peek-letter" id="peekLetter" type="button" data-label="Info" aria-label="Open info"><img src="assets/decals/letter.png" alt="" draggable="false"></button>
+<button class="peek peek-letter" id="peekLetter" type="button" data-label="Past Letters" aria-label="Open your past letters"><img src="assets/decals/letter.png" alt="" draggable="false"></button>
+<button class="peek peek-book" id="peekBook" type="button" data-label="Info" aria-label="Open info"><img src="assets/decals/book.png" alt="" draggable="false"></button>
 
 <header class="top">
   <div class="brand">
@@ -46,9 +46,9 @@
       <svg id="soundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
       <svg id="soundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
     </button>
-    <button class="icon-btn" id="historyBtn" type="button" title="Letters sent">
+    <button class="icon-btn" id="historyBtn" type="button" title="Past letters">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
-      <span class="txt">Letters</span>
+      <span class="txt">Past Letters</span>
     </button>
     <button class="icon-btn" id="infoBtn" type="button" title="Info">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
@@ -271,6 +271,7 @@
         <span class="field-title">Sounds</span>
         <label class="check"><input type="checkbox" id="sfxInput"> Letter sounds (typewriter, finish ring, stamp)</label>
         <label class="check"><input type="checkbox" id="keysInput"> Keyboard clicks while I type</label>
+        <label class="check"><input type="checkbox" id="uiInput"> Button sounds (a soft wooden tap)</label>
         <div class="row">
           <input type="range" id="volInput" min="0" max="100" step="5" aria-label="Volume">
           <span class="vol-val" id="volVal">60%</span>
@@ -292,7 +293,7 @@
 <!-- History -->
 <dialog id="historyDlg">
   <div class="dlg-head">
-    <h2>Letters sent</h2>
+    <h2>Past Letters</h2>
     <button class="btn ghost" type="button" id="closeHistory">Close</button>
   </div>
   <div class="dlg-body"><ul class="history-list" id="historyList"></ul></div>

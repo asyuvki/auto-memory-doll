@@ -18,7 +18,7 @@ A small website that turns rough drafts into messages that still sound like you,
 
 Shortcuts: `Ctrl+Enter` writes. `Alt+1` to `Alt+4` switches mode (`Alt+1` to `Alt+3` on Ghostwrite). The speaker icon mutes all sounds. Volume and which sounds play are in Settings.
 
-The draft box starts empty on every visit. Finished letters are kept under **Letters** (the last 30).
+The draft box starts empty on every visit. Finished letters are kept under **Past Letters** (the last 30).
 
 ## Files
 
