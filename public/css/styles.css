@@ -201,6 +201,8 @@ html[data-theme="light"] .paper-fall > i { opacity: .85; box-shadow: 0 4px 10px 
 .sheet textarea::placeholder { color: var(--muted); opacity: .85; font-style: italic; }
 
 .composer { z-index: 5; transition: border-color .15s; }
+/* An open mode menu (it opens upward) must sit above the Polish/Ghostwrite tab row, or the row's strip blocks "Professional" */
+.composer:has(.menu.open) { z-index: 7; }
 .composer:focus-within { border-color: #51483c; }
 .composer textarea { min-height: 128px; max-height: 50vh; padding: 22px 22px 6px; }
 .bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 12px 14px; }
