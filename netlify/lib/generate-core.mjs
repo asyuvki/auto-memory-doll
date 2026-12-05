@@ -1,10 +1,10 @@
-/* The shared-key letter writer: takes { text, mode } from the page, checks the visitor's daily allowance,
+/* The shared-key letter writer: takes { text, mode } (Polish) or { fields, mode } (Ghostwrite) from the page, checks the visitor's daily allowance,
    asks Gemini with YOUR key (kept on the server), and returns the result.
    Kept separate from the Netlify wrapper so it can be tested without Netlify. */
 import { createHash } from 'node:crypto';
 import prompts from '../../public/js/prompts.js';
 
-const { MODES, buildRequest } = prompts;
+const { MODES, buildRequest, cleanFields, isGhost } = prompts;
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 export const DAILY_CAP_DEFAULT = 10;      // shared letters per visitor per day (override with DAILY_CAP)
 export const MAX_CHARS = 4000;            // longest draft accepted on the shared key
@@ -36,13 +36,23 @@ export async function handleGenerate(req, { ip, store, env, fetchImpl = fetch })
 
   let body;
   try { body = await req.json(); } catch (e) { return reply(400, { code: 'bad_request', message: 'Bad request.' }); }
-  const text = typeof body?.text === 'string' ? body.text.trim() : '';
   const mode = body?.mode;
-  if (!text || typeof mode !== 'string' || !Object.prototype.hasOwnProperty.call(MODES, mode)) {
+  if (typeof mode !== 'string' || !Object.prototype.hasOwnProperty.call(MODES, mode)) {
     return reply(400, { code: 'bad_request', message: 'Bad request.' });
   }
-  if (text.length > MAX_CHARS) {
-    return reply(413, { code: 'too_long', message: `That draft is too long for shared letters (${MAX_CHARS} characters max). Shorten it, or add your own free key in Settings.` });
+  // Polish sends a draft to edit; Ghostwrite sends the form answers to write from.
+  let input, size;
+  if (isGhost(mode)) {
+    const c = cleanFields(mode, body?.fields);
+    if (c.error) return reply(400, { code: 'bad_request', message: c.error === 'missing' ? 'Please fill in the required boxes.' : 'Bad request.' });
+    input = c.fields; size = c.size;
+  } else {
+    input = typeof body?.text === 'string' ? body.text.trim() : '';
+    if (!input) return reply(400, { code: 'bad_request', message: 'Bad request.' });
+    size = input.length;
+  }
+  if (size > MAX_CHARS) {
+    return reply(413, { code: 'too_long', message: `That's too long for shared letters (${MAX_CHARS} characters max). Shorten it, or add your own free key in Settings.` });
   }
 
   // Daily allowance per visitor. The IP is hashed, never stored as-is.
@@ -54,7 +64,7 @@ export async function handleGenerate(req, { ip, store, env, fetchImpl = fetch })
   await store.set(id, String(used + 1));
 
   const models = String(env.GEMINI_MODELS || MODELS_DEFAULT).split(',').map(s => s.trim()).filter(Boolean);
-  const payload = JSON.stringify(buildRequest(text, mode));
+  const payload = JSON.stringify(buildRequest(input, mode));
   let lastStatus = 0;
   for (const model of models) {
     let res;

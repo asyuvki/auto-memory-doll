@@ -97,9 +97,9 @@
 
   <div class="cat-tabs" role="tablist" aria-label="What would you like to do?">
     <button class="cat-tab" id="catPolish" type="button" role="tab" aria-selected="true" title="Fix and refine what you wrote">Polish</button>
-    <button class="cat-tab soon" id="catGhost" type="button" role="tab" aria-selected="false" aria-disabled="true" title="Emails, messages and more, written for you. Coming soon">Ghostwrite <span class="soon-tag">Soon</span></button>
+    <button class="cat-tab" id="catGhost" type="button" role="tab" aria-selected="false" title="Emails, messages and replies, written for you">Ghostwrite</button>
   </div>
-  <section class="sheet composer" aria-label="Your draft">
+  <section class="sheet composer" id="polishForm" aria-label="Your draft">
     <textarea id="draft" spellcheck="true" placeholder="Tell me what you want to say. Messy is fine..." rows="4" autocomplete="off"></textarea>
     <div class="bar">
       <div class="bar-left">
@@ -125,6 +125,58 @@
     </div>
   </section>
 
+  <!-- Ghostwrite: a few answers in, a finished email, message or reply out -->
+  <section class="sheet composer ghost" id="ghostForm" aria-label="Ghostwrite" hidden>
+    <div class="gw-head">
+      <div class="seg" id="gwModes" role="radiogroup" aria-label="What are we writing?">
+        <button class="seg-btn" type="button" role="radio" data-mode="email">Email</button>
+        <button class="seg-btn" type="button" role="radio" data-mode="message">Message</button>
+        <button class="seg-btn" type="button" role="radio" data-mode="reply">Reply</button>
+      </div>
+      <div class="seg small" id="gwKind" role="radiogroup" aria-label="Replying to" hidden>
+        <button class="seg-btn" type="button" role="radio" data-kind="email">Email</button>
+        <button class="seg-btn" type="button" role="radio" data-kind="chat">Chat</button>
+      </div>
+    </div>
+    <div class="gw-fields">
+      <label class="gw-field" data-f="got">
+        <span class="gw-label">The message you got</span>
+        <textarea id="gwGot" rows="3" spellcheck="true" placeholder="Paste the email or message you're replying to"></textarea>
+      </label>
+      <label class="gw-field" data-f="to">
+        <span class="gw-label">Who's it for? <em>optional</em></span>
+        <input id="gwTo" type="text" spellcheck="true" autocomplete="off" placeholder="e.g. my lecturer, Dr Lim">
+      </label>
+      <label class="gw-field" data-f="about">
+        <span class="gw-label" id="gwAboutLabel">What's it about?</span>
+        <textarea id="gwAbout" rows="3" spellcheck="true" placeholder="Messy is fine..."></textarea>
+      </label>
+      <label class="gw-field" data-f="details">
+        <span class="gw-label">Important details <em>optional</em></span>
+        <textarea id="gwDetails" rows="1" spellcheck="true" placeholder="Dates, times, amounts, names..."></textarea>
+      </label>
+    </div>
+    <div class="gw-opts">
+      <div class="gw-opt"><span class="gw-opt-label" id="gwToneLabel">Tone</span><div class="picks" id="gwTone" role="radiogroup" aria-labelledby="gwToneLabel"></div></div>
+      <div class="gw-opt"><span class="gw-opt-label" id="gwLengthLabel">Length</span><div class="picks" id="gwLength" role="radiogroup" aria-labelledby="gwLengthLabel"></div></div>
+    </div>
+    <div class="bar">
+      <div class="bar-left">
+        <button class="icon-btn" id="gwClear" type="button" title="Clear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+        </button>
+        <span class="meta" id="gwHint"></span>
+      </div>
+      <div class="bar-right">
+        <button class="write" id="gwWrite" type="button" title="Write (Ctrl+Enter)">
+          <span class="spinner" aria-hidden="true"></span>
+          <svg class="quill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6 0-11 4-13 10l-2 6"/><path d="M20 4c0 6-4 11-10 12"/><path d="M9 13l-2 1"/></svg>
+          <span class="txt">Write</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <div class="letter-slot" id="letterSlot" hidden>
   <section class="sheet letter" id="outCard" aria-label="Your letter">
     <img class="postage" src="assets/decals/stamp.png" alt="Official Violet Evergarden website" title="Visit the official Violet Evergarden website" role="link" tabindex="-1" draggable="false" onerror="this.hidden=true">
@@ -138,7 +190,15 @@
         </button>
       </div>
     </div>
+    <div class="subject-row" id="subjectRow" hidden>
+      <span class="label" id="subjectLabel">Subject</span>
+      <input id="subjectOut" type="text" spellcheck="true" autocomplete="off" aria-labelledby="subjectLabel">
+      <button class="icon-btn" id="copySubject" type="button" title="Copy subject">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+    </div>
     <div class="out-wrap">
+      <div class="out-marks" id="outMarks" aria-hidden="true"></div>
       <div class="typing" aria-hidden="true">
         <span class="typing-text">Typing your letter</span>
         <span class="line" style="width:90%"></span><span class="line" style="width:76%"></span><span class="line" style="width:84%"></span>
@@ -169,7 +229,7 @@
   </section>
   </div>
 
-  <p class="hint-line"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to write &nbsp;·&nbsp; <kbd>Alt</kbd> + <kbd>1</kbd>–<kbd>4</kbd> to switch mode</p>
+  <p class="hint-line" id="hintLine"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to write &nbsp;·&nbsp; <kbd>Alt</kbd> + <kbd>1</kbd>–<kbd id="hintMax">4</kbd> to switch mode</p>
 </main>
 
 <footer class="credits">

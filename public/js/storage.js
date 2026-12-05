@@ -2,7 +2,7 @@
    Saved settings and letters, in localStorage with an in-memory backup. Loaded before audio.js, api.js and app.js. */
 const K = {
   key: 'polish.apiKey', model: 'polish.model', models: 'polish.models', mode: 'polish.mode', history: 'polish.history',
-  name: 'polish.name', muted: 'violet.muted', sfx: 'violet.sfx', keys: 'violet.keys', vol: 'violet.vol', lastGreet: 'violet.lastGreet', theme: 'violet.theme', cursor: 'violet.cursor'
+  name: 'polish.name', cat: 'amd.category', gwMode: 'amd.gwMode', muted: 'violet.muted', sfx: 'violet.sfx', keys: 'violet.keys', vol: 'violet.vol', lastGreet: 'violet.lastGreet', theme: 'violet.theme', cursor: 'violet.cursor'
 };
 const mem = {};
 const lsGet = (k, d) => {

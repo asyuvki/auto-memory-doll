@@ -6,8 +6,8 @@ const API = 'https://generativelanguage.googleapis.com/v1beta';
 const currentModel = () => lsGet(K.model, DEFAULT_MODEL);
 
 /* ---------- Prompts live in prompts.js (shared with the Netlify function) ---------- */
-const { MODES, buildRequest } = window.AMD_PROMPTS;
-const MODE_IDS = Object.keys(MODES);
+const { MODES, CATEGORIES, buildRequest, cleanFields, isGhost, ghostFormat, tonesFor, defaultsFor } = window.AMD_PROMPTS;
+const MODE_IDS = CATEGORIES.polish.modes;   // the Polish menu and Alt+1 to Alt+4
 
 /* ---------- Safety net on the output ---------- */
 function cleanOutput(text, m) {
@@ -37,10 +37,10 @@ const hasOwnKey = () => !!lsGet(K.key, '').trim();
 class LimitError extends Error {
   constructor(kind) { super('limit'); this.kind = kind; }   // 'visitor' | 'shared' | 'unavailable'
 }
-async function askShared(text, m) {
+async function askShared(input, m) {
   let res;
   try {
-    res = await fetch(SHARED_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, mode: m }) });
+    res = await fetch(SHARED_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(isGhost(m) ? { fields: input, mode: m } : { text: input, mode: m }) });
   } catch (e) { throw new LimitError('unavailable'); }   // opened as a file, or offline
   let data = {};
   try { data = await res.json(); } catch (e) {}
@@ -51,18 +51,19 @@ async function askShared(text, m) {
   throw new Error(data.message || `Request failed (${res.status}).`);
 }
 
-async function polish(text, m) {
+// input: the draft text (Polish) or the cleaned form answers (Ghostwrite).
+async function write(input, m) {
   let j;
   if (hasOwnKey()) {
     const res = await fetch(`${API}/models/${encodeURIComponent(currentModel())}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': lsGet(K.key, '') },
-      body: JSON.stringify(buildRequest(text, m))
+      body: JSON.stringify(buildRequest(input, m))
     });
     if (!res.ok) throw await apiError(res);
     j = await res.json();
   } else {
-    j = await askShared(text, m);
+    j = await askShared(input, m);
   }
   const cand = j.candidates && j.candidates[0];
   const raw = cand && cand.content && cand.content.parts ? cand.content.parts.map(p => p.text || '').join('') : '';
@@ -72,7 +73,8 @@ async function polish(text, m) {
   }
   let parsed;
   try { parsed = JSON.parse(raw); } catch (e) { parsed = { output: raw, changes: [] }; }
-  return { output: cleanOutput(parsed.output, m), changes: Array.isArray(parsed.changes) ? parsed.changes : [], left: j.left };
+  const subject = isGhost(m) && ghostFormat(m, input) === 'email' ? cleanOutput(parsed.subject, m) : '';
+  return { output: cleanOutput(parsed.output, m), subject, changes: Array.isArray(parsed.changes) ? parsed.changes : [], left: j.left };
 }
 
 /* ---------- Available models (for your own key) ---------- */

@@ -12,7 +12,10 @@
   const historyDlg = $('historyDlg'), historyList = $('historyList');
   const modeBtn = $('modeBtn'), modeMenu = $('modeMenu');
 
-  let mode = MODES[lsGet(K.mode, '')] ? lsGet(K.mode, '') : 'natural';
+  let mode = MODE_IDS.includes(lsGet(K.mode, '')) ? lsGet(K.mode, '') : 'natural';   // Polish mode
+  let cat = lsGet(K.cat, 'polish') === 'ghostwrite' ? 'ghostwrite' : 'polish';       // which tab is open
+  let gwMode = CATEGORIES.ghostwrite.modes.includes(lsGet(K.gwMode, '')) ? lsGet(K.gwMode, '') : 'email';
+  const subjectRow = $('subjectRow'), subjectOut = $('subjectOut'), outMarks = $('outMarks'), gwWrite = $('gwWrite');
   let busy = false;
   let runAfterSave = false;
   let typingJob = 0;
@@ -251,9 +254,9 @@
   $('soundBtn').addEventListener('click', () => { lsSet(K.muted, muted() ? '0' : '1'); renderSound(); });
   renderSound();
 
-  // Keyboard clicks while typing in the draft box.
+  // Keyboard clicks while typing in the draft box and the Ghostwrite boxes.
   let lastKey = 0;
-  draft.addEventListener('keydown', (e) => {
+  const keyClick = (e) => {
     if (!keysOn() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     if (!(k.length === 1 || k === 'Backspace' || k === 'Delete' || k === 'Enter' || k === 'Tab')) return;
@@ -261,10 +264,102 @@
     if (now - lastKey < 25) return;
     lastKey = now;
     SND.key.play(0.85 + Math.random() * 0.3);
+  };
+  [draft, 'gwGot', 'gwTo', 'gwAbout', 'gwDetails'].forEach(el => (typeof el === 'string' ? $(el) : el).addEventListener('keydown', keyClick));
+
+  /* ---------- Category tabs: Polish (edit what you wrote) and Ghostwrite (written for you) ---------- */
+  const polishForm = $('polishForm'), ghostForm = $('ghostForm');
+  function setCat(c, focus) {
+    cat = c; lsSet(K.cat, c);
+    $('catPolish').setAttribute('aria-selected', String(c === 'polish'));
+    $('catGhost').setAttribute('aria-selected', String(c === 'ghostwrite'));
+    polishForm.hidden = c !== 'polish'; ghostForm.hidden = c !== 'ghostwrite';
+    $('hintMax').textContent = c === 'polish' ? '4' : '3';
+    if (c === 'ghostwrite') { gwRender(); if (focus) gwFirstEmpty().focus(); }
+    else { grow(draft); if (focus) draft.focus(); }
+  }
+  $('catPolish').addEventListener('click', () => setCat('polish', true));
+  $('catGhost').addEventListener('click', () => setCat('ghostwrite', true));
+
+  /* ---------- Ghostwrite form ---------- */
+  const gw = { got: $('gwGot'), to: $('gwTo'), about: $('gwAbout'), details: $('gwDetails') };
+  const gwState = { kind: 'chat', tone: {}, length: {} };   // Reply starts on Chat; tone/length remembered per mode + layout
+  const TONE_NAMES = { casual: 'Casual', friendly: 'Friendly', polite: 'Polite', formal: 'Formal' };
+  const ABOUT = {
+    email: ["What's it about?", 'e.g. asking for an extension on my report, I was sick last week'],
+    message: ['What do you want to say?', "e.g. tell the group I can't make it Saturday, maybe next week"],
+    reply: ['What do you want to say back?', "e.g. yes I'll send it Thursday, ask if PDF is ok"]
+  };
+  const gwKey = () => gwMode + ':' + ghostFormat(gwMode, { kind: gwState.kind });
+  function gwRaw() {
+    const f = { kind: gwState.kind, name: lsGet(K.name, '') };
+    MODES[gwMode].fields.forEach(k => { f[k] = gw[k].value; });
+    const d = defaultsFor(gwMode, f);
+    f.tone = gwState.tone[gwKey()] || d.tone;
+    f.length = gwState.length[gwKey()] || d.length;
+    return f;
+  }
+  function gwFirstEmpty() {
+    const m = MODES[gwMode];
+    return gw[m.required.find(k => !gw[k].value.trim()) || m.fields[0]];
+  }
+  function picks(box, values, names, current, onPick) {
+    box.innerHTML = '';
+    values.forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pick'; b.setAttribute('role', 'radio');
+      b.textContent = names[v]; b.setAttribute('aria-checked', String(v === current));
+      b.addEventListener('click', () => { onPick(v); gwRender(); });
+      box.appendChild(b);
+    });
+  }
+  function gwRender() {
+    const m = MODES[gwMode], f = gwRaw();
+    $('gwModes').querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === gwMode)));
+    $('gwKind').hidden = gwMode !== 'reply';
+    $('gwKind').querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === gwState.kind)));
+    ghostForm.querySelectorAll('.gw-field').forEach(el => { el.hidden = !m.fields.includes(el.dataset.f); });
+    $('gwAboutLabel').textContent = ABOUT[gwMode][0];
+    gw.about.placeholder = ABOUT[gwMode][1];
+    picks($('gwTone'), tonesFor(gwMode, f), TONE_NAMES, f.tone, v => { gwState.tone[gwKey()] = v; });
+    picks($('gwLength'), ['short', 'medium'], { short: 'Short', medium: 'Medium' }, f.length, v => { gwState.length[gwKey()] = v; });
+    gwCheck();
+    Object.values(gw).forEach(gwGrow);
+  }
+  function gwCheck() {
+    const missing = MODES[gwMode].required.filter(k => !gw[k].value.trim());
+    gwWrite.disabled = busy || missing.length > 0;
+    $('gwHint').textContent = missing.length && gwMode !== 'reply' ? 'Tell me what it\'s about' : '';   // Reply's boxes speak for themselves
+  }
+  function setGwMode(id, focus) {
+    gwMode = id; lsSet(K.gwMode, id); gwRender();
+    if (focus) gwFirstEmpty().focus();
+  }
+  $('gwModes').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => setGwMode(b.dataset.mode, true)));
+  $('gwKind').querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => { gwState.kind = b.dataset.kind; gwRender(); }));
+  // Boxes grow with what you type (the +2 covers their border, so no scroll arrows appear).
+  function gwGrow(el) { if (el.tagName !== 'TEXTAREA' || el.closest('[hidden]')) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }
+  Object.values(gw).forEach(el => el.addEventListener('input', () => { gwCheck(); gwGrow(el); }));
+  $('gwClear').addEventListener('click', () => {
+    typingJob++;
+    Object.values(gw).forEach(el => { el.value = ''; });
+    resetLetter(); gwRender(); gwFirstEmpty().focus();
   });
 
-  /* ---------- Category tabs: Polish (works now) and Ghostwrite (coming soon) ---------- */
-  $('catGhost').addEventListener('click', () => toast('Ghostwrite is coming soon'));
+  /* ---------- Placeholders like [YOUR NAME] are highlighted until you type over them ---------- */
+  const PLACEHOLDER = /\[[A-Z0-9][A-Z0-9 '’&\/.,-]{0,40}\]/g;
+  const esc = (s) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function renderMarks() {
+    const t = output.value;
+    outMarks.innerHTML = PLACEHOLDER.test(t) ? esc(t).replace(PLACEHOLDER, m => `<mark>${m}</mark>`) + '\n' : '';
+    PLACEHOLDER.lastIndex = 0;
+  }
+  const blanksLeft = () => [...new Set([...(subjectOut.value + '\n' + output.value).matchAll(PLACEHOLDER)].map(m => m[0]))];
+  function setSubject(s) { subjectOut.value = s || ''; subjectRow.hidden = !s; }
+  function resetLetter() {
+    output.value = ''; grow(output); renderMarks(); setSubject('');
+    showChanges([]); showError(''); hideSeal(); hideLetter();
+  }
 
   /* ---------- Mode menu ---------- */
   const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
@@ -318,12 +413,13 @@
     grow(draft);
   }
   draft.addEventListener('input', onDraftChange);
-  output.addEventListener('input', () => grow(output));
+  output.addEventListener('input', () => { grow(output); renderMarks(); });
   onDraftChange();
+  setCat(cat, false);   // open the tab used last time
 
   $('clearBtn').addEventListener('click', () => {
     typingJob++;
-    draft.value = ''; output.value = ''; onDraftChange(); grow(output); showChanges([]); showError(''); hideSeal(); hideLetter(); draft.focus();
+    draft.value = ''; onDraftChange(); resetLetter(); draft.focus();
   });
 
   /* ---------- UI state ---------- */
@@ -331,6 +427,7 @@
     busy = on;
     fixBtn.disabled = on || !draft.value.trim(); $('redoBtn').disabled = on;
     fixBtn.classList.toggle('is-busy', on);
+    gwCheck(); gwWrite.classList.toggle('is-busy', on);
     outCard.classList.toggle('busy', on);
   }
   // The letter stays hidden until there's something to show, then feeds out like paper.
@@ -413,9 +510,9 @@
     setTimeout(() => { if (job === typingJob) showPostage(true); }, reducedMotion ? 120 : 380);
   }
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 1600);
   }
 
   /* Auto-scroll: while a letter is being written, keep its end in view so you can read it as it types.
@@ -435,7 +532,7 @@
   /* Types the letter out with typewriter clicks, rings when done, then stamps the seal. */
   function typeOut(text, onDone) {
     const job = ++typingJob;
-    if (reducedMotion || !text) { output.value = text; grow(output); followLetter(true); onDone(); return; }
+    if (reducedMotion || !text) { output.value = text; grow(output); renderMarks(); followLetter(true); onDone(); return; }
     const total = Math.min(900, 14 * text.length + 200);
     const start = performance.now();
     let lastClick = 0;
@@ -443,7 +540,7 @@
       if (job !== typingJob) return;
       const p = Math.min(1, (now - start) / total);
       output.value = text.slice(0, Math.ceil(p * text.length));
-      grow(output);
+      grow(output); renderMarks();
       followLetter(false);
       if (sfxOn() && now - lastClick > 55 + Math.random() * 25) { SND.type.play(0.8 + Math.random() * 0.4); lastClick = now; }
       if (p < 1) requestAnimationFrame(frame); else onDone();
@@ -463,17 +560,30 @@
 
   async function run() {
     if (busy) return;
-    const text = draft.value.trim();
-    if (!text) { draft.focus(); return; }
+    // Polish edits the draft; Ghostwrite writes from the form answers.
+    let input, m;
+    if (cat === 'ghostwrite') {
+      m = gwMode;
+      const c = cleanFields(m, gwRaw());
+      if (c.error) { gwFirstEmpty().focus(); return; }
+      input = c.fields;
+    } else {
+      m = mode;
+      input = draft.value.trim();
+      if (!input) { draft.focus(); return; }
+    }
     typingJob++;
-    showError(''); showChanges([]); hideSeal(); setBusy(true); showLetter(true);
+    showError(''); showChanges([]); hideSeal(); setSubject(''); output.value = ''; renderMarks(); setBusy(true); showLetter(true);
     autoFollow = true;
-    const m = mode;
+    copyWarned = false;
     try {
-      const r = await polish(text, m);
+      const r = await write(input, m);
       setBusy(false);
+      setSubject(r.subject);
       typeOut(r.output, () => finishLetter(r.changes));
-      addHistory({ t: Date.now(), mode: m, input: text, output: r.output, changes: r.changes });
+      addHistory(cat === 'ghostwrite'
+        ? { t: Date.now(), mode: m, fields: input, subject: r.subject, output: r.output, changes: [] }
+        : { t: Date.now(), mode: m, input, output: r.output, changes: r.changes });
       if (typeof r.left === 'number' && r.left <= 3) {
         setTimeout(() => toast(r.left === 0 ? 'That was your last shared letter today' : `${r.left} shared letter${r.left === 1 ? '' : 's'} left today`), 2600);
       }
@@ -484,24 +594,48 @@
     }
   }
   fixBtn.addEventListener('click', run);
+  gwWrite.addEventListener('click', run);
   $('redoBtn').addEventListener('click', run);
 
   /* ---------- Copy ---------- */
+  async function copyText(t, el) {
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { el.select(); document.execCommand('copy'); el.setSelectionRange(0, 0); }
+  }
+  // Blanks like [DATE] still in the letter? Say so first; a second press copies anyway.
+  let copyWarned = false;
   $('copyBtn').addEventListener('click', async () => {
     const t = output.value;
     if (!t) return;
-    try { await navigator.clipboard.writeText(t); }
-    catch (e) { output.select(); document.execCommand('copy'); output.setSelectionRange(0, 0); }
+    const left = blanksLeft();
+    if (left.length && !copyWarned) {
+      copyWarned = true;
+      const list = left.slice(0, 3).join(', ') + (left.length > 3 ? '…' : '');
+      toast(`${left.length} blank${left.length === 1 ? '' : 's'} left: ${list}. Press Copy again to copy anyway.`, 3600);
+      return;
+    }
+    copyWarned = false;
+    await copyText(t, output);
     $('copyLabel').textContent = 'Copied';
-    toast('Letter copied');
+    toast(subjectRow.hidden ? 'Letter copied' : 'Email copied (the subject has its own copy button)');
     setTimeout(() => { $('copyLabel').textContent = 'Copy'; }, 1500);
+  });
+  output.addEventListener('input', () => { copyWarned = false; });
+  $('copySubject').addEventListener('click', async () => {
+    if (!subjectOut.value.trim()) return;
+    await copyText(subjectOut.value.trim(), subjectOut);
+    toast('Subject copied');
   });
 
   /* ---------- Keyboard shortcuts ---------- */
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
-    if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); setMode(MODE_IDS[+e.key - 1]); }
+    if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+      e.preventDefault();
+      if (cat === 'polish') setMode(MODE_IDS[+e.key - 1]);
+      else if (+e.key <= 3) setGwMode(CATEGORIES.ghostwrite.modes[+e.key - 1], false);
+    }
     if (e.key === 'Escape') closeMenu();
   });
 
@@ -584,13 +718,25 @@
       const b = document.createElement('button'); b.type = 'button';
       const when = new Date(item.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       const meta = document.createElement('span'); meta.className = 'h-meta'; meta.textContent = `${when} · ${(MODES[item.mode] || {}).title || item.mode}`;
-      const txt = document.createElement('span'); txt.className = 'h-text'; txt.textContent = item.output;
+      const txt = document.createElement('span'); txt.className = 'h-text'; txt.textContent = item.subject ? `${item.subject} · ${item.output}` : item.output;
       b.append(meta, txt);
       b.addEventListener('click', () => {
         typingJob++;
-        draft.value = item.input; output.value = item.output; onDraftChange(); grow(output);
+        if (item.fields && isGhost(item.mode)) {
+          // A Ghostwrite letter: reopen the Ghostwrite tab with the same answers.
+          Object.keys(gw).forEach(k => { gw[k].value = item.fields[k] || ''; });
+          gwState.kind = item.fields.kind || 'chat';
+          gwMode = item.mode; lsSet(K.gwMode, item.mode);
+          const key = gwKey();
+          gwState.tone[key] = item.fields.tone; gwState.length[key] = item.fields.length;
+          setCat('ghostwrite', false);
+        } else {
+          draft.value = item.input || ''; onDraftChange();
+          if (MODE_IDS.includes(item.mode)) setMode(item.mode);
+          setCat('polish', false);
+        }
+        output.value = item.output; grow(output); renderMarks(); setSubject(item.subject); copyWarned = false;
         showChanges(item.changes); showError(''); showLetter(true); stampSeal(false);
-        if (item.mode in MODES) setMode(item.mode);
         historyDlg.close();
       });
       li.appendChild(b); historyList.appendChild(li);

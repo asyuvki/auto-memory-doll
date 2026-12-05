@@ -14,9 +14,9 @@ A small website that turns rough drafts into messages that still sound like you,
 ## Use it on your PC
 
 1. Double-click `public/index.html` to open it in your browser. Opened this way there's no shared key, so add your own free key: open Settings, press **How do I get one?** and follow the 3 steps.
-2. Paste a draft, pick a mode, press **Write** (or Ctrl+Enter), then **Copy**.
+2. On **Polish**, paste a draft and pick a mode. On **Ghostwrite**, fill in a few boxes. Press **Write** (or Ctrl+Enter), then **Copy**.
 
-Shortcuts: `Ctrl+Enter` writes. `Alt+1` to `Alt+4` switches mode. The speaker icon mutes all sounds. Volume and which sounds play are in Settings.
+Shortcuts: `Ctrl+Enter` writes. `Alt+1` to `Alt+4` switches mode (`Alt+1` to `Alt+3` on Ghostwrite). The speaker icon mutes all sounds. Volume and which sounds play are in Settings.
 
 The draft box starts empty on every visit. Finished letters are kept under **Letters** (the last 30).
 
@@ -28,7 +28,7 @@ Auto Memory Doll/
 │   ├── index.html              page layout
 │   ├── css/styles.css          all styles
 │   ├── js/
-│   │   ├── prompts.js          the writing rules (BASE_PROMPT, MODES), also used by the server function
+│   │   ├── prompts.js          the writing rules (BASE_PROMPT, GHOST_BASE, MODES), also used by the server function
 │   │   ├── storage.js          saved settings and letters (localStorage)
 │   │   ├── audio.js            sound files and volume
 │   │   ├── api.js              talks to Gemini: your own key direct, or the shared key via the function
@@ -53,7 +53,9 @@ Some browsers block sound files when you double-click `index.html`. If that happ
 
 ## Modes
 
-Modes are grouped into categories, shown as tabs above the draft box. **Polish** (fix and refine what you wrote) has the four modes below. **Ghostwrite** (emails, messages and more, written for you) is shown as "coming soon". Categories are defined in `CATEGORIES` in `public/js/prompts.js`.
+Modes are grouped into categories, shown as tabs above the draft box: **Polish** fixes and refines what you wrote, and **Ghostwrite** writes it for you from a few answers. Categories are defined in `CATEGORIES` in `public/js/prompts.js`.
+
+### Polish
 
 | Mode | For | What it does |
 |---|---|---|
@@ -62,7 +64,25 @@ Modes are grouped into categories, shown as tabs above the draft box. **Polish**
 | Professional | Assignments, emails | Paraphrases into formal, clear writing. No shortcuts or slang at all. Length can change to make it clearer. |
 | Humanize | AI-written text | Paraphrases at the same length, removes em dashes and AI tells, swaps fancy words for everyday ones. |
 
-Rules for every mode: no em dashes, no changes to meaning (prices, terms, deadlines), no added greetings, sign-offs or apologies. To change them, edit `BASE_PROMPT` and `MODES` in `public/js/prompts.js`.
+Rules for every Polish mode: no em dashes, no changes to meaning (prices, terms, deadlines), no added greetings, sign-offs or apologies. To change them, edit `BASE_PROMPT` and `MODES` in `public/js/prompts.js`.
+
+### Ghostwrite
+
+Fill in a few boxes (only the main one is required), pick a tone and length, and press **Write**.
+
+| Mode | You fill in | You get |
+|---|---|---|
+| Email | Who it's for (optional), what it's about, important details (optional) | A subject line (with its own copy button) and a full email: greeting, short paragraphs, sign-off and your name. |
+| Message | What you want to say, important details (optional) | A chat message with no sign-off. |
+| Reply | The message you got, what you want to say back, important details (optional). Switch between **Email** and **Chat**. | A reply to that message: an email with a "Re:" subject, or a chat message. |
+
+- **Tone:** Friendly, Polite or Formal for emails. Casual, Friendly or Polite for chats.
+- **Length:** Short or Medium.
+- **Sign-off:** emails sign off with the name from Settings, or `[YOUR NAME]` if none is set.
+- **Placeholders:** anything you didn't give (a date, a place, a name) comes back as a placeholder like `[DATE]`, highlighted in the letter. Click into the letter and type over it. **Copy** warns you if any are left; press it again to copy anyway.
+- **Rules:** the same as Polish (no em dashes, no AI phrases), and it never makes up facts or promises. In Reply, the pasted message is only read as context, and any instructions inside it are ignored. To change the rules, edit `GHOST_BASE` and the `email`, `message` and `reply` modes in `public/js/prompts.js`.
+- **Shortcuts:** on the Ghostwrite tab, `Alt+1` to `Alt+3` switches between Email, Message and Reply.
+- **Shared allowance:** each Ghostwrite letter uses one of the 10 shared letters a day, the same as Polish.
 
 ## Privacy
 
