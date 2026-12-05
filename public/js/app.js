@@ -2,14 +2,21 @@
    Everything you see and click: theme, greeting, desk objects, letter animation, dialogs.
    Uses storage.js, audio.js and api.js, which load first. */
 (() => {
-  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* ---------- Animations: follow the device's reduce-motion setting unless Settings says otherwise ---------- */
+  const deviceReduce = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reducedMotion = deviceReduce;
+  function applyMotion() {
+    const v = lsGet(K.motion, '');               // '' = follow the device, '1' = reduce, '0' = full animations
+    reducedMotion = v === '' ? deviceReduce : v === '1';
+    document.documentElement.classList.toggle('reduce-motion', reducedMotion);
+  }
+  applyMotion();
 
   /* ---------- Elements ---------- */
   const $ = (id) => document.getElementById(id);
   const draft = $('draft'), output = $('output'), fixBtn = $('fixBtn'), seal = $('seal');
   const outCard = $('outCard'), errorBox = $('error'), changesBox = $('changes');
   const settingsDlg = $('settingsDlg'), keyInput = $('keyInput'), modelSelect = $('modelSelect'), modelHint = $('modelHint'), nameInput = $('nameInput');
-  const historyDlg = $('historyDlg'), historyList = $('historyList');
   const modeBtn = $('modeBtn'), modeMenu = $('modeMenu');
 
   let mode = MODE_IDS.includes(lsGet(K.mode, '')) ? lsGet(K.mode, '') : 'natural';   // Polish mode
@@ -35,6 +42,7 @@
     const label = light ? 'Switch to dark mode' : 'Switch to light mode';
     themeBtn.title = label; themeBtn.setAttribute('aria-label', label);
     if (themeMeta) themeMeta.content = light ? '#e8e2d4' : '#11161d';
+    $('themeInput').checked = light;   // the switch in Settings follows the header button
   }
   applyTheme(isLight());
   themeBtn.addEventListener('click', () => {
@@ -59,7 +67,7 @@
     // Text areas: a crisp ink I-beam with a light outline so selecting text stays easy
     text: [`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke-linecap="round"><path d="M8.5 3.5Q12 3.5 12 6.5V17.5Q12 20.5 8.5 20.5M15.5 3.5Q12 3.5 12 6.5M12 17.5Q12 20.5 15.5 20.5M10 12H14" stroke="#fff6e4" stroke-opacity=".9" stroke-width="3.4"/><path d="M8.5 3.5Q12 3.5 12 6.5V17.5Q12 20.5 8.5 20.5M15.5 3.5Q12 3.5 12 6.5M12 17.5Q12 20.5 15.5 20.5M10 12H14" stroke="#241a10" stroke-width="1.4"/></g></svg>`, 12, 12]
   };
-  const cursorCapable = !!window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches && !reducedMotion;
+  const cursorCapable = !!window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches && !deviceReduce;
   if (!cursorCapable) { const f = document.querySelector('.cursor-field'); if (f) f.hidden = true; }
   function applyCursor() {
     const on = cursorCapable && lsGet(K.cursor, '1') === '1';
@@ -129,8 +137,8 @@
     window.addEventListener('blur', () => { wantAlpha = 0; });
   })();
 
-  /* ---------- Petals ---------- */
-  if (!reducedMotion) {
+  /* ---------- Petals and falling paper (can be turned off in Settings; hidden while animations are reduced) ---------- */
+  function buildPetals() {
     const box = $('petals');
     for (let i = 0; i < 8; i++) {
       const p = document.createElement('span');
@@ -164,6 +172,12 @@
       box.appendChild(s);
     }
   }
+  function applyPetals() {
+    const on = lsGet(K.petals, '1') === '1';
+    if (on && !$('petals').children.length) buildPetals();
+    $('petals').hidden = !on;
+  }
+  applyPetals();
 
   /* ---------- Greeting: the whole line is erased and retyped, always centred ---------- */
   function greetingTitles() {
@@ -279,11 +293,11 @@
     const [pitch, vol] = keyVoice(e.code || (e.key === ' ' ? 'Space' : String(e.key)));
     SND.key.play(vol * (0.95 + Math.random() * 0.1), pitch * (0.995 + Math.random() * 0.01));
   };
-  [draft, 'gwGot', 'gwTo', 'gwAbout', 'gwDetails'].forEach(el => (typeof el === 'string' ? $(el) : el).addEventListener('keydown', keyClick));
+  [draft, 'gwGot', 'gwTo', 'gwAbout', 'gwDetails', 'lettersSearch'].forEach(el => (typeof el === 'string' ? $(el) : el).addEventListener('keydown', keyClick));
 
   // Button sounds: a soft wooden tap on click, a fainter tick on hover (hover only with a mouse).
   // The Write buttons and the postage stamp are left out: they already have their own sounds.
-  const UI_SEL = 'button, a[href], [role="tab"], [role="radio"], [role="menuitemradio"], summary, label.check, select';
+  const UI_SEL = 'button, a[href], [role="tab"], [role="radio"], [role="menuitemradio"], summary, label.check, label.switch, select';
   const UI_SKIP = '#fixBtn, #gwWrite, .postage';
   const uiTarget = (el) => {
     const t = el && el.closest && el.closest(UI_SEL);
@@ -293,7 +307,13 @@
   const unlockUi = () => { uiReady = true; uiAudio(); };
   document.addEventListener('pointerdown', unlockUi, { once: true, capture: true });
   document.addEventListener('keydown', unlockUi, { once: true, capture: true });
-  document.addEventListener('click', (e) => { if (uiTarget(e.target)) uiSound('click'); }, true);
+  let lastTap = 0;
+  document.addEventListener('click', (e) => {
+    if (!uiTarget(e.target)) return;
+    const now = performance.now();
+    if (now - lastTap < 60) return;   // clicking a label also clicks its checkbox: one tap, not two
+    lastTap = now; uiSound('click');
+  }, true);
   const canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (canHover) {
     document.addEventListener('pointerover', (e) => {
@@ -673,7 +693,12 @@
   /* ---------- Copy ---------- */
   async function copyText(t, el) {
     try { await navigator.clipboard.writeText(t); }
-    catch (e) { el.select(); document.execCommand('copy'); el.setSelectionRange(0, 0); }
+    catch (e) {
+      // Older browsers: copy by selecting text in a box (a temporary one if el isn't a text box).
+      const box = el && el.select ? el : document.body.appendChild(Object.assign(document.createElement('textarea'), { value: t }));
+      box.select(); document.execCommand('copy');
+      if (box === el) el.setSelectionRange(0, 0); else box.remove();
+    }
   }
   // Blanks like [DATE] still in the letter? Say so first; a second press copies anyway.
   let copyWarned = false;
@@ -703,6 +728,7 @@
   /* ---------- Keyboard shortcuts ---------- */
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;
+    if (pageOpen) { if (e.key === 'Escape') pageEscape(e); return; }   // the writing shortcuts sleep while a page is open
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
     if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault();
@@ -712,7 +738,7 @@
     if (e.key === 'Escape') closeMenu();
   });
 
-  /* ---------- Settings ---------- */
+  /* ---------- Settings: every change applies and saves straight away ---------- */
   function fillModelSelect(list, selected) {
     const names = Array.from(new Set([selected, ...list].filter(Boolean)));
     modelSelect.innerHTML = '';
@@ -729,103 +755,390 @@
       lsSet(K.models, JSON.stringify(list));
       const pick = autoPick || !list.includes(modelSelect.value) ? list[0] : modelSelect.value;
       fillModelSelect(list, pick);
+      lsSet(K.model, pick);
       modelHint.textContent = `Key works. Using ${pick}.`;
     } catch (e) {
       modelHint.textContent = e instanceof TypeError ? 'Couldn\'t reach Google. Check your internet connection.' : e.message;
     }
   }
   const volInput = $('volInput');
-  volInput.addEventListener('input', () => { $('volVal').textContent = volInput.value + '%'; });
+  let nameChanged = false;
   function openSettings(first) {
     closeMenu();
     $('welcome').hidden = !first;
     keyInput.value = lsGet(K.key, '');
     keyInput.type = 'password'; $('toggleKey').textContent = 'Show';
     nameInput.value = lsGet(K.name, '');
+    nameChanged = false;
     $('sfxInput').checked = lsGet(K.sfx, '1') === '1';
     $('keysInput').checked = lsGet(K.keys, '1') === '1';
     $('uiInput').checked = lsGet(K.ui, '1') === '1';
     $('cursorInput').checked = lsGet(K.cursor, '1') === '1';
+    $('petalsInput').checked = lsGet(K.petals, '1') === '1';
+    $('motionInput').checked = reducedMotion;
+    $('themeInput').checked = isLight();
     volInput.value = lsGet(K.vol, '60'); $('volVal').textContent = volInput.value + '%';
     let saved = [];
     try { saved = JSON.parse(lsGet(K.models, '[]')) || []; } catch (e) {}
     fillModelSelect(saved, currentModel());
     modelHint.textContent = 'Only used with your own key. The cheapest "Flash-Lite" model is picked automatically.';
     settingsDlg.showModal();
-    if (!keyInput.value) keyInput.focus();
+    if (first || !keyInput.value) keyInput.focus(); else $('doneSettings').focus();
   }
   $('settingsBtn').addEventListener('click', () => openSettings(false));
+  $('doneSettings').addEventListener('click', () => settingsDlg.close());
+  // Closing (Done, Esc or a click outside): retype the greeting if the name changed, and carry on a waiting letter.
+  settingsDlg.addEventListener('close', () => {
+    if (nameChanged) { nameChanged = false; typeGreeting(false); }
+    if (keyGuideDlg.open) return;   // just switched to the key guide: keep the letter waiting
+    const resume = runAfterSave && !!lsGet(K.key, '');
+    runAfterSave = false;
+    if (resume) run();
+  });
+  settingsDlg.addEventListener('click', (e) => { if (e.target === settingsDlg) settingsDlg.close(); });   // the dark area around it
   $('toggleKey').addEventListener('click', () => {
     const show = keyInput.type === 'password';
     keyInput.type = show ? 'text' : 'password';
     $('toggleKey').textContent = show ? 'Hide' : 'Show';
   });
   $('refreshModels').addEventListener('click', () => refreshModels(false));
-  keyInput.addEventListener('change', () => { if (keyInput.value.trim()) refreshModels(true); });
-  $('cancelSettings').addEventListener('click', () => { runAfterSave = false; settingsDlg.close(); });
-
-  // Save runs on the Save button AND when you press Enter in any field.
-  $('settingsForm').addEventListener('submit', (e) => {
-    e.preventDefault();
+  keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); keyInput.blur(); } });
+  keyInput.addEventListener('change', () => {
     const key = keyInput.value.trim();
-    if (key) lsSet(K.key, key); else lsDel(K.key);
-    if (modelSelect.value) lsSet(K.model, modelSelect.value);
-    lsSet(K.name, nameInput.value.trim());
-    typeGreeting(false);   // retype the greeting with the new name
-    lsSet(K.sfx, $('sfxInput').checked ? '1' : '0');
-    lsSet(K.keys, $('keysInput').checked ? '1' : '0');
-    lsSet(K.ui, $('uiInput').checked ? '1' : '0');
-    lsSet(K.vol, volInput.value);
-    lsSet(K.cursor, $('cursorInput').checked ? '1' : '0');
-    renderSound(); applyCursor();
-    settingsDlg.close();
-    toast('Settings saved');
-    if (runAfterSave && key) { runAfterSave = false; run(); }
+    if (key) { lsSet(K.key, key); refreshModels(true); toast('Key saved'); }
+    else { lsDel(K.key); modelHint.textContent = 'Key removed. Letters use the free shared key again.'; }
+  });
+  modelSelect.addEventListener('change', () => { if (modelSelect.value) lsSet(K.model, modelSelect.value); });
+  nameInput.addEventListener('input', () => { lsSet(K.name, nameInput.value.trim()); nameChanged = true; });
+  nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameInput.blur(); } });
+  // On/off switches: [saved setting, what to update when it changes]
+  const SWITCHES = {
+    sfxInput: [K.sfx], keysInput: [K.keys], uiInput: [K.ui],
+    cursorInput: [K.cursor, applyCursor], petalsInput: [K.petals, applyPetals]
+  };
+  Object.entries(SWITCHES).forEach(([id, [key, apply]]) => {
+    $(id).addEventListener('change', () => { lsSet(key, $(id).checked ? '1' : '0'); if (apply) apply(); });
+  });
+  $('themeInput').addEventListener('change', () => {
+    const light = $('themeInput').checked;
+    applyTheme(light); lsSet(K.theme, light ? 'light' : 'dark');
+  });
+  $('motionInput').addEventListener('change', () => {
+    const on = $('motionInput').checked;
+    lsSet(K.motion, on === deviceReduce ? '' : on ? '1' : '0');   // matching the device again means "follow the device"
+    applyMotion();
+  });
+  volInput.addEventListener('input', () => { $('volVal').textContent = volInput.value + '%'; lsSet(K.vol, volInput.value); });
+  volInput.addEventListener('change', () => uiSound('click'));   // a tap at the new volume
+  $('clearData').addEventListener('click', async () => {
+    const ok = await askConfirm({
+      title: 'Clear all your data?',
+      text: 'This removes your key, your name, all past letters (starred ones too) and your settings from this browser. It can\'t be undone.',
+      yes: 'Clear everything'
+    });
+    if (!ok.yes) return;
+    Object.values(K).forEach(lsDel);
+    location.replace(location.pathname + location.search);   // start fresh
   });
 
-  /* ---------- Past Letters (history), these ARE kept ---------- */
-  function renderHistory() {
-    const h = getHistory();
-    historyList.innerHTML = '';
-    if (!h.length) { historyList.innerHTML = '<li class="empty">No letters yet. Your last 30 will be kept here.</li>'; return; }
-    h.forEach(item => {
-      const li = document.createElement('li');
-      const b = document.createElement('button'); b.type = 'button';
-      const when = new Date(item.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      const meta = document.createElement('span'); meta.className = 'h-meta'; meta.textContent = `${when} · ${(MODES[item.mode] || {}).title || item.mode}`;
-      const txt = document.createElement('span'); txt.className = 'h-text'; txt.textContent = item.subject ? `${item.subject} · ${item.output}` : item.output;
-      b.append(meta, txt);
-      b.addEventListener('click', () => {
-        typingJob++;
-        if (item.fields && isGhost(item.mode)) {
-          // A Ghostwrite letter: reopen the Ghostwrite tab with the same answers.
-          gwSave();   // keep what was in the current mode's boxes
-          gwMode = item.mode; lsSet(K.gwMode, item.mode);
-          Object.keys(gw).forEach(k => { gw[k].value = item.fields[k] || ''; });
-          gwState.kind = item.fields.kind || 'chat';
-          const key = gwKey();
-          gwState.tone[key] = item.fields.tone; gwState.length[key] = item.fields.length;
-          setCat('ghostwrite', false);
-        } else {
-          draft.value = item.input || ''; onDraftChange();
-          if (MODE_IDS.includes(item.mode)) setMode(item.mode);
-          setCat('polish', false);
-        }
-        output.value = item.output; grow(output); renderMarks(); setSubject(item.subject); copyWarned = false; setPostage(false);
-        showChanges(item.changes); showError(''); showLetter(true); stampSeal(false);
-        historyDlg.close();
-      });
-      li.appendChild(b); historyList.appendChild(li);
-    });
+  /* ---------- "Are you sure?" box: resolves to { yes, checked } ---------- */
+  const confirmDlg = $('confirmDlg');
+  function askConfirm({ title, text, yes, check }) {
+    $('confirmTitle').textContent = title;
+    $('confirmText').textContent = text;
+    $('confirmYes').textContent = yes;
+    $('confirmCheckRow').hidden = !check;
+    $('confirmCheck').checked = false;
+    if (check) $('confirmCheckText').textContent = check;
+    confirmDlg.returnValue = '';
+    confirmDlg.showModal();
+    $('confirmNo').focus();
+    return new Promise(resolve => confirmDlg.addEventListener('close', () => {
+      resolve({ yes: confirmDlg.returnValue === 'yes', checked: $('confirmCheck').checked });
+    }, { once: true }));
   }
-  $('historyBtn').addEventListener('click', openHistory);
-  function openHistory() { closeAllDialogs(); closeMenu(); renderHistory(); historyDlg.showModal(); }
+  $('confirmYes').addEventListener('click', () => confirmDlg.close('yes'));
+  $('confirmNo').addEventListener('click', () => confirmDlg.close('no'));
 
-  /* ---------- Info (placeholder) ---------- */
-  const infoDlg = $('infoDlg');
-  function openInfo() { closeAllDialogs(); closeMenu(); infoDlg.showModal(); }
-  $('infoBtn').addEventListener('click', openInfo);
-  $('closeInfo').addEventListener('click', () => infoDlg.close());
+  /* ---------- Past Letters page: list + reading pane, search, filter, star, delete ---------- */
+  const lettersList = $('lettersList'), lettersRead = $('lettersRead'), lettersLayout = $('lettersLayout'), lettersSearch = $('lettersSearch');
+  let letterFilter = 'all', selectedT = null;
+  const narrow = () => matchMedia('(max-width: 820px)').matches;
+  const ICON = {
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
+    bin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>'
+  };
+  const modeTitle = (m) => (MODES[m] || {}).title || m;
+  const kindOf = (item) => isGhost(item.mode) ? item.mode : 'polish';
+  const FIELD_NAMES = { got: 'The message you got', to: 'Who it\'s for', about: 'What it\'s about', details: 'Important details' };
+  function searchText(item) {
+    const f = item.fields || {};
+    return [item.input, item.subject, item.output, f.got, f.to, f.about, f.details].filter(Boolean).join('\n').toLowerCase();
+  }
+  function visibleLetters() {
+    const q = lettersSearch.value.trim().toLowerCase();
+    return getHistory().filter(item => (letterFilter === 'all' || kindOf(item) === letterFilter) && (!q || searchText(item).includes(q)));
+  }
+  function dayGroup(t) {
+    const d = new Date(t), now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (t >= start) return 'Today';
+    if (t >= start - 864e5) return 'Yesterday';
+    if (t >= start - 6 * 864e5) return 'Earlier this week';
+    return d.getFullYear() === now.getFullYear() ? d.toLocaleDateString([], { month: 'long' }) : d.toLocaleDateString([], { month: 'long', year: 'numeric' });
+  }
+  const timeOf = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dateOf = (t) => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  function iconBtn(cls, title, svg, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'icon-btn ' + cls; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = svg;
+    b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    return b;
+  }
+  function renderLetters() {
+    const all = getHistory(), list = visibleLetters();
+    lettersList.innerHTML = '';
+    const starred = all.filter(x => x.star).length;
+    $('lettersCount').textContent = all.length ? `${all.length} letter${all.length === 1 ? '' : 's'}${starred ? ` · ${starred} starred` : ''}` : '';
+    $('clearHistory').hidden = !all.length;
+    if (!list.length) {
+      const p = document.createElement('p'); p.className = 'empty';
+      p.textContent = all.length ? 'No letters match.' : 'No letters yet';
+      lettersList.appendChild(p);
+    }
+    let group = null;
+    const head = (txt) => { const h = document.createElement('div'); h.className = 'l-group'; h.textContent = txt; lettersList.appendChild(h); };
+    [...list.filter(x => x.star), ...list.filter(x => !x.star)].forEach(item => {
+      const g = item.star ? 'Starred' : dayGroup(item.t);
+      if (g !== group) { group = g; head(g); }
+      const row = document.createElement('div');
+      row.className = 'l-item'; row.setAttribute('role', 'listitem');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'l-open';
+      const meta = document.createElement('span'); meta.className = 'h-meta';
+      meta.textContent = `${modeTitle(item.mode)} · ${g === 'Today' || g === 'Yesterday' ? timeOf(item.t) : dateOf(item.t)}`;
+      const txt = document.createElement('span'); txt.className = 'h-text';
+      txt.textContent = item.subject || item.output;
+      b.append(meta, txt);
+      b.addEventListener('click', () => selectLetter(item.t, true));
+      const star = iconBtn('l-star' + (item.star ? ' on' : ''), item.star ? 'Unstar' : 'Star', ICON.star, () => { toggleStar(item.t); renderLetters(); });
+      star.setAttribute('aria-pressed', String(!!item.star));
+      const del = iconBtn('l-del', 'Delete letter', ICON.bin, () => removeLetter(item.t));
+      row.append(b, star, del);
+      lettersList.appendChild(row);
+    });
+    if (!list.some(x => x.t === selectedT)) selectedT = !narrow() && list.length ? [...list.filter(x => x.star), ...list.filter(x => !x.star)][0].t : null;
+    markSelected();
+    renderReader();
+  }
+  function markSelected() {
+    const order = visibleLetters();
+    const sorted = [...order.filter(x => x.star), ...order.filter(x => !x.star)];
+    lettersList.querySelectorAll('.l-open').forEach((b, i) => b.setAttribute('aria-current', String(sorted[i] && sorted[i].t === selectedT)));
+  }
+  function selectLetter(t, fromClick) {
+    selectedT = t;
+    markSelected(); renderReader();
+    if (narrow()) { lettersLayout.classList.add('reading'); window.scrollTo(0, 0); }
+    else if (fromClick && lettersRead.getBoundingClientRect().top < 0) lettersRead.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
+  function backToList() { lettersLayout.classList.remove('reading'); }
+  function removeLetter(t) {
+    deleteLetter(t);
+    if (selectedT === t) { selectedT = null; backToList(); }
+    renderLetters(); toast('Letter deleted');
+  }
+  // The reading pane: the letter on paper, with its draft or answers tucked above it.
+  function renderReader() {
+    lettersRead.innerHTML = '';
+    const item = getHistory().find(x => x.t === selectedT);
+    if (!item) {
+      lettersRead.classList.add('is-empty');
+      const p = document.createElement('p'); p.className = 'read-empty';
+      p.textContent = getHistory().length ? 'Pick a letter to read it here.' : 'Your letters will appear here once you write one.';
+      lettersRead.appendChild(p);
+      return;
+    }
+    lettersRead.classList.remove('is-empty');
+    const headEl = document.createElement('div'); headEl.className = 'letter-head read-head';
+    const back = iconBtn('read-back', 'All letters', ICON.back, backToList);
+    const label = document.createElement('span'); label.className = 'label';
+    label.textContent = `${modeTitle(item.mode)} · ${dateOf(item.t)}`;
+    const actions = document.createElement('div'); actions.className = 'head-actions';
+    const star = iconBtn('l-star' + (item.star ? ' on' : ''), item.star ? 'Unstar' : 'Star', ICON.star, () => { toggleStar(item.t); renderLetters(); });
+    star.setAttribute('aria-pressed', String(!!item.star));
+    const del = iconBtn('l-del', 'Delete letter', ICON.bin, () => removeLetter(item.t));
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn ghost'; edit.innerHTML = ICON.pen + ' Open in editor';
+    edit.addEventListener('click', () => restoreLetter(item));
+    const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn primary'; copy.innerHTML = ICON.copy + ' Copy';
+    copy.addEventListener('click', async () => { await copyText(item.output); toast(item.subject ? 'Letter copied (the subject has its own copy button)' : 'Letter copied'); });
+    actions.append(star, del, edit, copy);
+    headEl.append(back, label, actions);
+    lettersRead.appendChild(headEl);
+
+    // What you wrote: the Polish draft, or the Ghostwrite answers
+    const src = document.createElement('details'); src.className = 'read-source';
+    const sum = document.createElement('summary');
+    sum.textContent = item.fields ? 'Your answers' : 'What you wrote';
+    src.appendChild(sum);
+    if (item.fields) {
+      const dl = document.createElement('dl');
+      const f = item.fields;
+      ['got', 'to', 'about', 'details'].forEach(k => { if (f[k]) { const dt = document.createElement('dt'); dt.textContent = FIELD_NAMES[k]; const dd = document.createElement('dd'); dd.textContent = f[k]; dl.append(dt, dd); } });
+      const opts = [f.kind && item.mode === 'reply' ? (f.kind === 'email' ? 'Email' : 'Chat') : '', f.tone ? f.tone[0].toUpperCase() + f.tone.slice(1) : '', f.length ? f.length[0].toUpperCase() + f.length.slice(1) : ''].filter(Boolean).join(' · ');
+      if (opts) { const dt = document.createElement('dt'); dt.textContent = 'Options'; const dd = document.createElement('dd'); dd.textContent = opts; dl.append(dt, dd); }
+      src.appendChild(dl);
+    } else {
+      const p = document.createElement('p'); p.textContent = item.input || '(not saved)'; src.appendChild(p);
+    }
+    lettersRead.appendChild(src);
+
+    if (item.subject) {
+      const row = document.createElement('div'); row.className = 'subject-row read-subject';
+      const l = document.createElement('span'); l.className = 'label'; l.textContent = 'Subject';
+      const v = document.createElement('span'); v.className = 'read-subject-text'; v.textContent = item.subject;
+      const c = iconBtn('', 'Copy subject', ICON.copy, async () => { await copyText(item.subject); toast('Subject copied'); });
+      row.append(l, v, c);
+      lettersRead.appendChild(row);
+    }
+    const body = document.createElement('div'); body.className = 'read-body';
+    body.innerHTML = esc(item.output).replace(PLACEHOLDER, m => `<mark>${m}</mark>`);
+    PLACEHOLDER.lastIndex = 0;
+    lettersRead.appendChild(body);
+    if (item.changes && item.changes.length) {
+      const ch = document.createElement('div'); ch.className = 'changes show';
+      const l = document.createElement('span'); l.className = 'label'; l.textContent = 'Edits'; ch.appendChild(l);
+      item.changes.slice(0, 5).forEach(c => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = c; ch.appendChild(s); });
+      lettersRead.appendChild(ch);
+    }
+  }
+  // Open in editor: back to writing with the draft or answers filled in and the letter shown.
+  function restoreLetter(item) {
+    closePage();
+    typingJob++;
+    if (item.fields && isGhost(item.mode)) {
+      gwSave();   // keep what was in the current mode's boxes
+      gwMode = item.mode; lsSet(K.gwMode, item.mode);
+      Object.keys(gw).forEach(k => { gw[k].value = item.fields[k] || ''; });
+      gwState.kind = item.fields.kind || 'chat';
+      const key = gwKey();
+      gwState.tone[key] = item.fields.tone; gwState.length[key] = item.fields.length;
+      setCat('ghostwrite', false);
+    } else {
+      draft.value = item.input || ''; onDraftChange();
+      if (MODE_IDS.includes(item.mode)) setMode(item.mode);
+      setCat('polish', false);
+    }
+    output.value = item.output; grow(output); renderMarks(); setSubject(item.subject); copyWarned = false; setPostage(false);
+    showChanges(item.changes); showError(''); showLetter(true); stampSeal(false);
+    setTimeout(() => outCard.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' }), 80);
+  }
+  lettersSearch.addEventListener('input', renderLetters);
+  $('lettersFilter').querySelectorAll('.pick').forEach(b => b.addEventListener('click', () => {
+    letterFilter = b.dataset.f;
+    $('lettersFilter').querySelectorAll('.pick').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    renderLetters();
+  }));
+  $('clearHistory').addEventListener('click', async () => {
+    const h = getHistory(), starred = h.filter(x => x.star).length;
+    const ok = await askConfirm({
+      title: 'Clear all letters?',
+      text: starred ? `This deletes your past letters from this browser. Your ${starred} starred letter${starred === 1 ? ' is' : 's are'} kept unless you tick the box.` : 'This deletes all your past letters from this browser. It can\'t be undone.',
+      yes: 'Clear letters',
+      check: starred ? 'Delete starred letters too' : ''
+    });
+    if (!ok.yes) return;
+    saveHistory(ok.checked ? [] : h.filter(x => x.star));
+    selectedT = null; backToList(); renderLetters();
+    toast('Letters cleared');
+  });
+
+  /* ---------- Info page: contents sidebar that follows your place ---------- */
+  const infoSecs = [...document.querySelectorAll('.info-sec')];
+  function markInfo(sec) {
+    $('infoNav').querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec));
+    $('infoJump').value = sec;
+  }
+  function goInfo(sec, smooth) {
+    const el = $('info-' + sec); if (!el) return;
+    history.replaceState(null, '', '#info/' + sec);
+    el.scrollIntoView({ block: 'start', behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
+    markInfo(sec);
+  }
+  document.querySelectorAll('#infoPage a[href^="#info/"]').forEach(a => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const sec = a.getAttribute('href').split('/')[1];
+    goInfo(sec, true);
+  }));
+  $('infoJump').addEventListener('change', () => goInfo($('infoJump').value, true));
+  if ('IntersectionObserver' in window) {
+    const seen = new Map();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(en => seen.set(en.target, en.isIntersecting));
+      const first = infoSecs.find(s => seen.get(s));
+      if (first && !atBottom()) markInfo(first.dataset.sec);
+    }, { rootMargin: '-15% 0px -70% 0px' });
+    infoSecs.forEach(s => io.observe(s));
+  }
+  // The last section is too short to reach the band above, so the very bottom of the page counts as it.
+  const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  window.addEventListener('scroll', () => { if (pageOpen === 'info' && atBottom()) markInfo(infoSecs[infoSecs.length - 1].dataset.sec); }, { passive: true });
+  $('infoKeyGuide').addEventListener('click', openKeyGuide);
+
+  /* ---------- Pages: Past Letters (#letters) and Info (#info) open over the writing desk ---------- */
+  const PAGES = { letters: [$('lettersPage'), 'Past Letters', $('historyBtn')], info: [$('infoPage'), 'Info', $('infoBtn')] };
+  const mainWrap = document.querySelector('main.wrap');
+  let pageOpen = null, writeScroll = 0;
+  function route() {
+    const [name, sec] = location.hash.replace(/^#/, '').split('/');
+    const next = PAGES[name] ? name : null;
+    if (next !== pageOpen) {
+      if (!pageOpen) writeScroll = window.scrollY;
+      closeAllDialogs(); closeMenu();
+      pageOpen = next;
+      document.body.classList.toggle('on-page', !!next);
+      mainWrap.hidden = !!next;
+      $('peekTypewriter').classList.toggle('here', !next);
+      $('peekLetter').classList.toggle('here', next === 'letters');
+      $('peekBook').classList.toggle('here', next === 'info');
+      Object.entries(PAGES).forEach(([n, [el, , btn]]) => {
+        el.hidden = n !== next;
+        if (n === next) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+      });
+      document.title = next ? `${PAGES[next][1]} · Auto Memory Doll` : 'Auto Memory Doll';
+      if (next === 'letters') { backToList(); renderLetters(); }
+      if (next) { window.scrollTo(0, 0); PAGES[next][0].querySelector('.page-title').focus({ preventScroll: true }); }
+      else {
+        // Back at the desk: everything was hidden, so re-measure the boxes and return to where you were.
+        if (cat === 'ghostwrite') gwRender(); else grow(draft);
+        grow(output); renderMarks();
+        window.scrollTo(0, writeScroll);
+      }
+    }
+    if (next === 'info') {
+      if (sec && $('info-' + sec)) goInfo(sec, false);
+      else markInfo('about');
+    }
+  }
+  function closePage() {
+    if (!pageOpen) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    route();
+  }
+  function pageEscape(e) {
+    if (pageOpen === 'letters' && lettersLayout.classList.contains('reading')) { backToList(); return; }
+    if (e.target === lettersSearch && lettersSearch.value) { lettersSearch.value = ''; renderLetters(); return; }
+    closePage();
+  }
+  window.addEventListener('hashchange', route);
+  document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', closePage));
+  function openHistory() { location.hash = 'letters'; }
+  function openInfo(sec) { location.hash = 'info' + (typeof sec === 'string' ? '/' + sec : ''); }
+  $('historyBtn').addEventListener('click', () => { if (pageOpen === 'letters') closePage(); else openHistory(); });
+  $('infoBtn').addEventListener('click', () => { if (pageOpen === 'info') closePage(); else openInfo(); });
 
   /* ---------- Key guide ---------- */
   const keyGuideDlg = $('keyGuideDlg');
@@ -833,21 +1146,22 @@
   $('closeKeyGuide').addEventListener('click', () => { runAfterSave = false; keyGuideDlg.close(); });
   $('guideToSettings').addEventListener('click', () => { const resume = runAfterSave; keyGuideDlg.close(); openSettings(resume); });
   keyGuideDlg.addEventListener('cancel', () => { runAfterSave = false; });   // Esc
-  $('infoKeyGuide').addEventListener('click', openKeyGuide);
   $('keyGuideLink').addEventListener('click', (e) => { e.preventDefault(); openKeyGuide(); });
   function closeAllDialogs() { document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
 
   /* ---------- Desk objects: typewriter = main page, letter = past letters, book = info ---------- */
   $('peekTypewriter').addEventListener('click', () => {
-    closeAllDialogs(); closeMenu();
+    closeAllDialogs(); closeMenu(); closePage();
     window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
     draft.focus({ preventScroll: true });
   });
-  $('peekBook').addEventListener('click', openInfo);
-  $('peekLetter').addEventListener('click', openHistory);
-  $('closeHistory').addEventListener('click', () => historyDlg.close());
-  $('clearHistory').addEventListener('click', () => { lsDel(K.history); renderHistory(); });
+  // Already on that page? Just go back to its top.
+  const toPageTop = () => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+  $('peekBook').addEventListener('click', () => { if (pageOpen === 'info') toPageTop(); else openInfo(); });
+  $('peekLetter').addEventListener('click', () => { if (pageOpen === 'letters') toPageTop(); else openHistory(); });
+
 
   /* ---------- First run ---------- */
-  draft.focus();   // no key needed to start: letters use the shared key until you add your own
+  route();   // a link straight to #letters or #info opens that page
+  if (!pageOpen) draft.focus();   // no key needed to start: letters use the shared key until you add your own
 })();

@@ -232,21 +232,195 @@
   <p class="hint-line" id="hintLine"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to write &nbsp;·&nbsp; <kbd>Alt</kbd> + <kbd>1</kbd>–<kbd id="hintMax">4</kbd> to switch mode</p>
 </main>
 
+<!-- Past Letters page (opens at #letters) -->
+<section class="page" id="lettersPage" aria-labelledby="lettersTitle" hidden>
+  <div class="page-head">
+    <button class="btn ghost back-btn" type="button" data-back>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+      Back to writing
+    </button>
+    <h1 class="page-title" id="lettersTitle" tabindex="-1">Past Letters</h1>
+    <p class="page-sub">50 letters are kept in your browser. Starred letters stay until you delete them.</p>
+  </div>
+  <div class="letters-layout" id="lettersLayout">
+    <aside class="sheet letters-side" aria-label="Your letters">
+      <div class="letters-tools">
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="lettersSearch" type="search" placeholder="Search your letters" autocomplete="off" spellcheck="false" aria-label="Search your letters">
+        </label>
+        <div class="picks letters-filter" id="lettersFilter" role="radiogroup" aria-label="Show">
+          <button class="pick" type="button" role="radio" data-f="all" aria-checked="true">All</button>
+          <button class="pick" type="button" role="radio" data-f="polish" aria-checked="false">Polish</button>
+          <button class="pick" type="button" role="radio" data-f="email" aria-checked="false">Email</button>
+          <button class="pick" type="button" role="radio" data-f="message" aria-checked="false">Message</button>
+          <button class="pick" type="button" role="radio" data-f="reply" aria-checked="false">Reply</button>
+        </div>
+      </div>
+      <div class="letters-list" id="lettersList" role="list"></div>
+      <div class="letters-foot">
+        <span class="letters-count" id="lettersCount"></span>
+        <button class="btn ghost danger" type="button" id="clearHistory">Clear all letters</button>
+      </div>
+    </aside>
+    <article class="sheet letter letters-read" id="lettersRead" aria-live="polite"></article>
+  </div>
+</section>
+
+<!-- Info page (opens at #info, sections at #info/keys and so on) -->
+<section class="page" id="infoPage" aria-labelledby="infoTitle" hidden>
+  <div class="page-head">
+    <button class="btn ghost back-btn" type="button" data-back>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+      Back to writing
+    </button>
+    <h1 class="page-title" id="infoTitle" tabindex="-1">Info</h1>
+    <p class="page-sub">How Auto Memory Doll works, and everything it does with your words.</p>
+  </div>
+  <div class="info-layout">
+    <nav class="sheet info-nav" id="infoNav" aria-label="Contents">
+      <span class="label">Contents</span>
+      <a href="#info/about" data-sec="about">About</a>
+      <a href="#info/guide" data-sec="guide">How to use</a>
+      <a href="#info/keys" data-sec="keys">Keys &amp; daily limit</a>
+      <a href="#info/privacy" data-sec="privacy">Privacy</a>
+      <a href="#info/faq" data-sec="faq">FAQ</a>
+      <a href="#info/credits" data-sec="credits">Credits &amp; disclaimer</a>
+    </nav>
+    <label class="info-jump">
+      <span class="label">Contents</span>
+      <select id="infoJump" aria-label="Jump to a section">
+        <option value="about">About</option>
+        <option value="guide">How to use</option>
+        <option value="keys">Keys &amp; daily limit</option>
+        <option value="privacy">Privacy</option>
+        <option value="faq">FAQ</option>
+        <option value="credits">Credits &amp; disclaimer</option>
+      </select>
+    </label>
+    <div class="sheet info-body">
+      <section class="info-sec" id="info-about" data-sec="about">
+        <h2>About</h2>
+        <p>In <em>Violet Evergarden</em>, an Auto Memory Doll writes letters for people who can't find the words themselves. This site does the same job: you say what you mean, roughly, and it hands back a letter that still sounds like you.</p>
+        <p>There are two ways to write:</p>
+        <ul>
+          <li><strong>Polish</strong> tidies up something you've already written.</li>
+          <li><strong>Ghostwrite</strong> writes the whole thing for you from a few short answers.</li>
+        </ul>
+        <p>The writing is done by Google's Gemini. You don't need an account or a key to start.</p>
+      </section>
+
+      <section class="info-sec" id="info-guide" data-sec="guide">
+        <h2>How to use</h2>
+        <h3>Polish</h3>
+        <p>Type or paste your draft, pick a mode from the menu next to <strong>Write</strong>, then press Write.</p>
+        <dl class="info-modes">
+          <dt>Casual</dt><dd>Fixes real spelling mistakes only. Your shortcuts, capitals and punctuation stay as typed.</dd>
+          <dt>Natural</dt><dd>Fixes every mistake but keeps your tone, length and slang. The default.</dd>
+          <dt>Professional</dt><dd>Rewrites it formal and clear, for assignments and work emails.</dd>
+          <dt>Humanize</dt><dd>Rewrites AI-sounding text so it reads like a person wrote it.</dd>
+        </dl>
+        <h3>Ghostwrite</h3>
+        <p>Choose <strong>Email</strong>, <strong>Message</strong> or <strong>Reply</strong>, answer the boxes (only the main one is needed), pick a tone and length, and press Write.</p>
+        <ul>
+          <li><strong>Email</strong> gives you a subject line (with its own copy button) and a full email, signed with your name from Settings.</li>
+          <li><strong>Message</strong> gives you a chat message with no sign-off.</li>
+          <li><strong>Reply</strong> answers a message you got. Paste it in, say what you want to say back, or leave that empty and it suggests a reply. Switch between Email and Chat.</li>
+        </ul>
+        <h3>Blanks like [DATE]</h3>
+        <p>Anything you didn't give, like a date, a place or a name, comes back as a highlighted blank such as <mark class="info-mark">[DATE]</mark>. Nothing is made up. Click into the letter and type over it. If any are left when you press Copy, you'll get a reminder; press Copy again to copy anyway.</p>
+        <h3>Past Letters</h3>
+        <p>Every letter is saved in <strong>Past Letters</strong>, in this browser only. Search them, filter by type, star the ones to keep, or open one back in the editor.</p>
+        <h3>Shortcuts</h3>
+        <ul class="info-keys">
+          <li><kbd>Ctrl</kbd> + <kbd>Enter</kbd> writes the letter.</li>
+          <li><kbd>Alt</kbd> + <kbd>1</kbd> to <kbd>4</kbd> switches Polish mode (<kbd>1</kbd> to <kbd>3</kbd> on Ghostwrite).</li>
+          <li><kbd>Esc</kbd> closes this page and other windows.</li>
+        </ul>
+      </section>
+
+      <section class="info-sec" id="info-keys" data-sec="keys">
+        <h2>Keys &amp; daily limit</h2>
+        <p>Everyone gets <strong>10 free letters a day</strong> through the site's shared key. They reset at midnight US Pacific time.</p>
+        <p>Want to keep writing after that? Add your own <strong>free Gemini key</strong>. It takes about a minute, needs no card, and your letters then go straight from your browser to Google without counting toward the daily limit.</p>
+        <p><strong>With your own key there's no daily limit on this site:</strong> write as much as you like. Google's free tier has its own limits, but they're far higher.</p>
+        <p><button class="btn primary" type="button" id="infoKeyGuide">How to get your own free key</button></p>
+        <p>Your key is saved only in this browser and only ever sent to Google. You can remove it any time in Settings.</p>
+      </section>
+
+      <section class="info-sec" id="info-privacy" data-sec="privacy">
+        <h2>Privacy</h2>
+        <ul>
+          <li><strong>In your browser:</strong> your past letters, settings, name and key (if you add one). Nothing here is sent to the site. Settings › <em>Clear all my data</em> removes it all.</li>
+          <li><strong>Sent to Google:</strong> the text you ask it to write from, so Gemini can write the letter.</li>
+          <li><strong>Kept by the site:</strong> only a daily count of how many free letters you've used, stored under a scrambled (hashed) version of your IP address, never the address itself. Not your words.</li>
+          <li><strong>Drafts</strong> aren't kept between visits. Only finished letters are saved.</li>
+        </ul>
+        <p class="note">On Gemini's free tier, Google may use what you send to improve its products. Avoid pasting anything confidential.</p>
+      </section>
+
+      <section class="info-sec" id="info-faq" data-sec="faq">
+        <h2>FAQ</h2>
+        <details class="faq"><summary>It says my free letters ran out.</summary><p>You've used today's 10 shared letters. Add your own free key (it takes a minute, see <a href="#info/keys">Keys &amp; daily limit</a>), or come back tomorrow.</p></details>
+        <details class="faq"><summary>Is my key safe?</summary><p>It stays in this browser and is only sent to Google, never to this site. Anyone using this same browser profile could see it in Settings, so don't add it on a shared computer.</p></details>
+        <details class="faq"><summary>Why are there [BLANKS] in my letter?</summary><p>The letter needed something you didn't give, like a date or a name. Rather than guess, it leaves a highlighted blank for you to fill in.</p></details>
+        <details class="faq"><summary>I hear no sound.</summary><p>Check the speaker button at the top isn't muted, then the switches and volume in Settings. Browsers only allow sound after your first click or key press on the page.</p></details>
+        <details class="faq"><summary>Where did my draft go?</summary><p>Drafts aren't saved between visits. Finished letters are, in <strong>Past Letters</strong>, where you can open one back in the editor.</p></details>
+        <details class="faq"><summary>Does it work on phones?</summary><p>Yes. It's optimized for phones too.</p></details>
+        <details class="faq"><summary>Is it really free?</summary><p>Yes. It's a non-commercial fan project with no ads or accounts. It uses Gemini's free tier.</p></details>
+      </section>
+
+      <section class="info-sec" id="info-credits" data-sec="credits">
+        <h2>Credits &amp; disclaimer</h2>
+        <p>Developed by <a href="https://github.com/asyuvki/auto-memory-doll" target="_blank" rel="noopener">Asyuvki</a>.</p>
+        <p>Inspired by <a href="https://tv.violet-evergarden.jp/" target="_blank" rel="noopener noreferrer"><em>Violet Evergarden</em></a>. <em>Violet Evergarden</em> &copy; Kana Akatsuki / Kyoto Animation / Violet Evergarden Production Committee.</p>
+        <p><strong>Disclaimer:</strong> Auto Memory Doll is a non-commercial fan project. It is not affiliated with, sponsored or endorsed by Kyoto Animation, Kana Akatsuki, the Violet Evergarden Production Committee or any of their partners. All rights to <em>Violet Evergarden</em> belong to their owners.</p>
+        <p>Letters are written by Google Gemini.</p>
+        <h3>Artwork &amp; sounds</h3>
+        <ul>
+          <li>Background artwork &copy; Kyoto Animation.</li>
+          <li>Violet stamp artwork by YSCA.PL4Y.</li>
+          <li>Sounds are royalty-free sound effects.</li>
+        </ul>
+        <img class="credits-polaroid" src="assets/decals/calm.png" alt="" draggable="false">
+      </section>
+    </div>
+  </div>
+</section>
+
+
+
 <footer class="credits">
   <div class="credits-inner">
-    <p class="made">Developed by <a class="dev-link" href="https://github.com/asyuvki/auto-memory-doll" target="_blank" rel="noopener">Asyuvki</a></p>
-    <p>Inspired by <a href="https://tv.violet-evergarden.jp/" target="_blank" rel="noopener noreferrer"><em>Violet Evergarden</em></a>.</p>
-    <p>Violet Evergarden &copy; Kana Akatsuki / Kyoto Animation.</p>
-    <p>A non-commercial fan project. Not affiliated with or endorsed by Kyoto Animation.</p>
+    <div class="foot-about">
+      <p class="foot-brand"><img src="assets/decals/pendant.png" alt="" draggable="false"> Auto Memory Doll</p>
+      <p class="made">Developed by <a class="dev-link" href="https://github.com/asyuvki/auto-memory-doll" target="_blank" rel="noopener">Asyuvki</a></p>
+      <p>Inspired by <a href="https://tv.violet-evergarden.jp/" target="_blank" rel="noopener noreferrer"><em>Violet Evergarden</em></a>. Violet Evergarden &copy; Kana Akatsuki / Kyoto Animation.</p>
+      <p>A non-commercial fan project. Not affiliated with or endorsed by Kyoto Animation.</p>
+    </div>
+    <nav class="foot-col" aria-label="Using it">
+      <span class="foot-head">Using it</span>
+      <a href="#info/about">About</a>
+      <a href="#info/guide">How to use</a>
+      <a href="#info/keys">Keys &amp; daily limit</a>
+    </nav>
+    <nav class="foot-col" aria-label="Help">
+      <span class="foot-head">Help</span>
+      <a href="#info/privacy">Privacy</a>
+      <a href="#info/faq">FAQ</a>
+      <a href="#info/credits">Credits &amp; disclaimer</a>
+    </nav>
   </div>
 </footer>
 
-<!-- Settings -->
-<dialog id="settingsDlg">
-  <form id="settingsForm">
-    <div class="dlg-head"><h2>Settings</h2></div>
-    <div class="dlg-body">
-      <p class="welcome" id="welcome" hidden>Paste your free key below and press Save. I'll carry on with your letter.</p>
+<!-- Settings: every change applies straight away -->
+<dialog id="settingsDlg" class="settings-dlg" aria-labelledby="settingsTitle">
+  <div class="dlg-head"><h2 id="settingsTitle">Settings</h2></div>
+  <div class="dlg-body">
+    <p class="welcome" id="welcome" hidden>Paste your free key below. It's saved straight away; press Done and I'll carry on with your letter.</p>
+
+    <section class="set-group" aria-labelledby="setAi">
+      <h3 class="set-title" id="setAi">AI Model</h3>
       <div class="field">
         <label for="keyInput">Your own Gemini API key (optional)</label>
         <div class="row">
@@ -263,55 +437,57 @@
         </div>
         <div class="hint" id="modelHint">Only used with your own key. The cheapest "Flash-Lite" model is picked automatically.</div>
       </div>
+    </section>
+
+    <section class="set-group" aria-labelledby="setSound">
+      <h3 class="set-title" id="setSound">Sound</h3>
+      <label class="switch"><span class="sw-text">Letter sounds<small>Typewriter, finish ring and stamp</small></span><input type="checkbox" role="switch" id="sfxInput"><span class="sw-track" aria-hidden="true"></span></label>
+      <label class="switch"><span class="sw-text">Keyboard clicks<small>While you type</small></span><input type="checkbox" role="switch" id="keysInput"><span class="sw-track" aria-hidden="true"></span></label>
+      <label class="switch"><span class="sw-text">Button taps<small>A soft wooden tap</small></span><input type="checkbox" role="switch" id="uiInput"><span class="sw-track" aria-hidden="true"></span></label>
+      <div class="set-row">
+        <label class="sw-text" for="volInput">Volume</label>
+        <input type="range" id="volInput" min="0" max="100" step="5">
+        <span class="vol-val" id="volVal">60%</span>
+      </div>
+    </section>
+
+    <section class="set-group" aria-labelledby="setLook">
+      <h3 class="set-title" id="setLook">Personalization</h3>
       <div class="field">
-        <label for="nameInput">Your name (for the greeting)</label>
+        <label for="nameInput">Your name</label>
         <input class="input" id="nameInput" type="text" autocomplete="off" placeholder="Your name">
+        <div class="hint">Used in the greeting and to sign off emails.</div>
       </div>
-      <div class="field">
-        <span class="field-title">Sounds</span>
-        <label class="check"><input type="checkbox" id="sfxInput"> Letter sounds (typewriter, finish ring, stamp)</label>
-        <label class="check"><input type="checkbox" id="keysInput"> Keyboard clicks while I type</label>
-        <label class="check"><input type="checkbox" id="uiInput"> Button sounds (a soft wooden tap)</label>
-        <div class="row">
-          <input type="range" id="volInput" min="0" max="100" step="5" aria-label="Volume">
-          <span class="vol-val" id="volVal">60%</span>
-        </div>
-      </div>
-      <div class="field cursor-field">
-        <span class="field-title">Cursor</span>
-        <label class="check"><input type="checkbox" id="cursorInput"> Fountain pen cursor</label>
-      </div>
+      <label class="switch"><span class="sw-text">Light mode</span><input type="checkbox" role="switch" id="themeInput"><span class="sw-track" aria-hidden="true"></span></label>
+      <label class="switch cursor-field"><span class="sw-text">Fountain pen cursor</span><input type="checkbox" role="switch" id="cursorInput"><span class="sw-track" aria-hidden="true"></span></label>
+      <label class="switch"><span class="sw-text">Falling petals and paper</span><input type="checkbox" role="switch" id="petalsInput"><span class="sw-track" aria-hidden="true"></span></label>
+      <label class="switch"><span class="sw-text">Reduce animations<small>Skips the typing effect, stamps and slides</small></span><input type="checkbox" role="switch" id="motionInput"><span class="sw-track" aria-hidden="true"></span></label>
+    </section>
+
+    <section class="set-group" aria-labelledby="setData">
+      <h3 class="set-title" id="setData">Your data</h3>
       <div class="note">Heads up: on Gemini's free tier, Google may use what you send to improve its products. Avoid pasting anything confidential.</div>
-    </div>
-    <div class="dlg-foot">
-      <button class="btn ghost" type="button" id="cancelSettings">Cancel</button>
-      <button class="btn primary" type="submit">Save</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- History -->
-<dialog id="historyDlg">
-  <div class="dlg-head">
-    <h2>Past Letters</h2>
-    <button class="btn ghost" type="button" id="closeHistory">Close</button>
+      <div class="set-row data-row">
+        <span class="sw-text">Clear all my data<small>Your key, name, past letters and settings in this browser</small></span>
+        <button class="btn danger" type="button" id="clearData">Clear</button>
+      </div>
+    </section>
   </div>
-  <div class="dlg-body"><ul class="history-list" id="historyList"></ul></div>
   <div class="dlg-foot">
-    <button class="btn ghost danger" type="button" id="clearHistory">Clear all letters</button>
+    <button class="btn primary" type="button" id="doneSettings">Done</button>
   </div>
 </dialog>
 
-<!-- Info (placeholder; the real page comes later) -->
-<dialog id="infoDlg">
-  <div class="dlg-head">
-    <h2>Info</h2>
-    <button class="btn ghost" type="button" id="closeInfo">Close</button>
-  </div>
+<!-- Are you sure? (clearing letters or data) -->
+<dialog id="confirmDlg" class="confirm-dlg" aria-labelledby="confirmTitle">
+  <div class="dlg-head"><h2 id="confirmTitle"></h2></div>
   <div class="dlg-body">
-    <p class="welcome">This page is still being written.</p>
-    <p class="empty" style="padding:0 0 12px">Check back soon.</p>
-    <div class="info-key"><button class="btn" type="button" id="infoKeyGuide">How to get your own free key</button></div>
+    <p class="confirm-text" id="confirmText"></p>
+    <label class="check" id="confirmCheckRow" hidden><input type="checkbox" id="confirmCheck"> <span id="confirmCheckText"></span></label>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" type="button" id="confirmNo">Cancel</button>
+    <button class="btn danger-fill" type="button" id="confirmYes"></button>
   </div>
 </dialog>
 
@@ -326,7 +502,7 @@
     <ol class="guide-steps">
       <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><strong>Google AI Studio</strong></a> and sign in with your Google account.</li>
       <li>Press <strong>Create API key</strong>. If it asks for a project, pick the one it suggests. No card or payment is needed.</li>
-      <li>Copy the key (a long code starting with <code>AQ.</code> or <code>AIza</code>), come back here, and paste it into <strong>Settings</strong>. Press Save and you're done.</li>
+      <li>Copy the key (a long code starting with <code>AQ.</code> or <code>AIza</code>), come back here, and paste it into <strong>Settings</strong>. It's saved straight away.</li>
     </ol>
     <div class="note">Your key is saved only in this browser and sent only to Google. On Google's free tier, Google may use what you send to improve its products, so avoid pasting anything confidential.</div>
   </div>
