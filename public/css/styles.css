@@ -352,6 +352,9 @@ html[data-theme="light"] .paper-fall > i { opacity: .85; box-shadow: 0 4px 10px 
 }
 
 .hint-line { text-align: center; color: var(--muted); font-family: var(--type); font-size: 12px; margin-top: 48px; letter-spacing: .02em; opacity: .85; }
+/* AI disclaimer: sits under the draft box (or under the letter once one is written), on every screen size */
+.ai-note { text-align: center; color: var(--muted); font-size: 12px; margin-top: 14px; opacity: .8; text-wrap: balance; }
+.ai-note + .hint-line { margin-top: 26px; }
 /* Footer: a full-width wooden plank. Its colours are fixed so light/dark mode never changes them. */
 .credits {
   position: relative; z-index: 1; margin-top: 28px; text-align: center;   /* below the main area (mode menu) and the desk objects */
@@ -540,11 +543,13 @@ html[data-theme="light"] .brand-sub,
 html[data-theme="light"] .icon-btn,
 html[data-theme="light"] .greet h1,
 html[data-theme="light"] .greet p,
-html[data-theme="light"] .hint-line {
+html[data-theme="light"] .hint-line,
+html[data-theme="light"] .ai-note {
   text-shadow: 0 0 10px rgba(252, 248, 240, .95), 0 0 22px rgba(252, 248, 240, .85), 0 1px 0 rgba(255, 255, 255, .7);
 }
 html[data-theme="light"] .greet p,
 html[data-theme="light"] .hint-line,
+html[data-theme="light"] .ai-note,
 html[data-theme="light"] .icon-btn { color: #4a3d30; }
 /* Brand subtitle: tight halo instead of a wide glow, so the small caps stay crisp against the sky */
 html[data-theme="light"] .flourish { color: #1a130c; opacity: .8; }
