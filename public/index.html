@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11161d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Memory Doll">
+<link rel="icon" href="assets/decals/pendant.png">
+<link rel="apple-touch-icon" href="assets/decals/pendant.png">
+<title>Auto Memory Doll</title>
+<meta name="description" content="Auto Memory Doll, a personal ghostwriter that turns rough drafts into letters that still sound like you.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Special+Elite&display=swap" rel="stylesheet">
+<script>
+  // Apply the saved light/dark choice before the page paints, so there's no flash. Dark is the default.
+  try { if (localStorage.getItem('violet.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+</script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="wall" id="wall" aria-hidden="true"></div>
+<div class="reveal" id="reveal" aria-hidden="true"></div>
+<div class="petals" id="petals" aria-hidden="true"></div>
+<button class="peek peek-typewriter" id="peekTypewriter" type="button" data-label="Write" aria-label="Write: go to the main page"><img src="assets/decals/typewriter-web.png" alt="" draggable="false"></button>
+<button class="peek peek-book" id="peekBook" type="button" data-label="Letters" aria-label="Open your letters"><img src="assets/decals/book.png" alt="" draggable="false"></button>
+<button class="peek peek-letter" id="peekLetter" type="button" data-label="Info" aria-label="Open info"><img src="assets/decals/letter.png" alt="" draggable="false"></button>
+
+<header class="top">
+  <div class="brand">
+    <img class="pendant" src="assets/decals/pendant.png" alt="" draggable="false">
+    <div>
+      <div class="brand-name">Auto Memory Doll</div>
+      <div class="brand-sub">Your personal ghostwriter</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn theme-btn" id="themeBtn" type="button" title="Switch to light mode" aria-label="Switch to light mode">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <button class="icon-btn" id="soundBtn" type="button" title="Sounds" aria-pressed="true">
+      <svg id="soundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+      <svg id="soundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+    </button>
+    <button class="icon-btn" id="historyBtn" type="button" title="Letters sent">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      <span class="txt">Letters</span>
+    </button>
+    <button class="icon-btn" id="infoBtn" type="button" title="Info">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      <span class="txt">Info</span>
+    </button>
+    <button class="icon-btn" id="settingsBtn" type="button" title="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      <span class="txt">Settings</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="greet">
+    <h1 id="greetH1"><span class="g-text" id="gText"></span><span class="g-caret" aria-hidden="true"></span></h1>
+    <p id="greetSub">&nbsp;</p>
+    <!-- Fleuron: tapered rules around a small leaf ornament -->
+    <!-- Ornamental divider: centre bud, mirrored scrolls, bars with arrow cuffs and fleur tips -->
+    <svg class="flourish" viewBox="0 0 640 76" aria-hidden="true">
+      <defs>
+        <g id="flourishHalf" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <!-- big scroll: sweeps out from the centre and curls down into a spiral -->
+          <path d="M311 29C292 17 250 12 222 23" stroke-width="5.5"/>
+          <path d="M222 23C200 32 192 51 205 58" stroke-width="4.2"/>
+          <path d="M205 58C217 64 227 51 218 45C212 41 205 46 208 51" stroke-width="3"/>
+          <!-- thin under-swash with a small curl -->
+          <path d="M318 42C298 32 270 29 252 39C242 45 245 55 255 54C262 53 262 46 256 46" stroke-width="2"/>
+          <!-- bar, arrow cuff and fleur tip -->
+          <path d="M184 38H90" stroke-width="4.5"/>
+          <path d="M90 38H40" stroke-width="1.6"/>
+          <rect x="74" y="32.5" width="12" height="11" rx="2" fill="currentColor" stroke="none"/>
+          <path d="M72 38L61 31.5L64.5 38L61 44.5Z" fill="currentColor" stroke="none"/>
+          <path d="M8 38C13 33 19 33 24 38C19 43 13 43 8 38Z" fill="currentColor" stroke="none"/>
+          <path d="M26 38C24 31.5 30 29.5 32.5 33.5M26 38C24 44.5 30 46.5 32.5 42.5" stroke-width="1.6"/>
+          <circle cx="37" cy="38" r="2.3" fill="currentColor" stroke="none"/>
+        </g>
+      </defs>
+      <use href="#flourishHalf"/>
+      <use href="#flourishHalf" transform="translate(640 0) scale(-1 1)"/>
+      <!-- centre bud where the scrolls meet -->
+      <path d="M320 4C328.5 13 328.5 23 320 31C311.5 23 311.5 13 320 4Z" fill="currentColor"/>
+      <path d="M320 10.5C323 15 323 20 320 24C317 20 317 15 320 10.5Z" fill="#11161d" opacity=".35"/>
+      <path d="M309 32C314 38 326 38 331 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div class="cat-tabs" role="tablist" aria-label="What would you like to do?">
+    <button class="cat-tab" id="catPolish" type="button" role="tab" aria-selected="true" title="Fix and refine what you wrote">Polish</button>
+    <button class="cat-tab soon" id="catGhost" type="button" role="tab" aria-selected="false" aria-disabled="true" title="Emails, messages and more, written for you. Coming soon">Ghostwrite <span class="soon-tag">Soon</span></button>
+  </div>
+  <section class="sheet composer" aria-label="Your draft">
+    <textarea id="draft" spellcheck="true" placeholder="Tell me what you want to say. Messy is fine..." rows="4" autocomplete="off"></textarea>
+    <div class="bar">
+      <div class="bar-left">
+        <button class="icon-btn" id="clearBtn" type="button" title="Clear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+        </button>
+        <span class="meta" id="draftCount">0 words</span>
+      </div>
+      <div class="bar-right">
+        <div class="mode-anchor">
+          <button class="mode-btn" id="modeBtn" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span class="mode-name" id="modeName">Natural</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="menu" id="modeMenu" role="menu" aria-label="Editing level"></div>
+        </div>
+        <button class="write" id="fixBtn" type="button" title="Write (Ctrl+Enter)">
+          <span class="spinner" aria-hidden="true"></span>
+          <svg class="quill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6 0-11 4-13 10l-2 6"/><path d="M20 4c0 6-4 11-10 12"/><path d="M9 13l-2 1"/></svg>
+          <span class="txt">Write</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="letter-slot" id="letterSlot" hidden>
+  <section class="sheet letter" id="outCard" aria-label="Your letter">
+    <img class="postage" src="assets/decals/stamp.png" alt="Official Violet Evergarden website" title="Visit the official Violet Evergarden website" role="link" tabindex="-1" draggable="false" onerror="this.hidden=true">
+    <div class="letter-head">
+      <span class="label">Your letter</span>
+      <div class="head-actions">
+        <button class="btn ghost" id="redoBtn" type="button" title="Write it again from the same draft">Rewrite</button>
+        <button class="btn primary" id="copyBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span id="copyLabel">Copy</span>
+        </button>
+      </div>
+    </div>
+    <div class="out-wrap">
+      <div class="typing" aria-hidden="true">
+        <span class="typing-text">Typing your letter</span>
+        <span class="line" style="width:90%"></span><span class="line" style="width:76%"></span><span class="line" style="width:84%"></span>
+      </div>
+      <textarea id="output" spellcheck="true" placeholder="Your letter will appear here, ready to send. You can still adjust it before copying."></textarea>
+    </div>
+    <div class="error" id="error" role="alert"></div>
+    <div class="changes" id="changes"></div>
+
+    <!-- Wax seal (violet wax) -->
+    <svg class="seal" id="seal" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <radialGradient id="wax" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#bd5e5f"/><stop offset=".55" stop-color="#934345"/><stop offset="1" stop-color="#561f22"/></radialGradient>
+      </defs>
+      <path fill="url(#wax)" d="M50 4c7 0 9 5 15 6s11-2 15 3 1 10 4 15 9 7 9 14-6 8-7 14 3 11-1 16-10 2-15 5-7 9-14 10-9-4-15-5-11 3-15-2-1-10-4-15-9-8-9-15 6-8 7-14-3-11 1-16 10-2 15-5 7-10 14-10z"/>
+      <circle cx="50" cy="51" r="27" fill="none" stroke="#561f22" stroke-width="2.4" opacity=".75"/>
+      <circle cx="50" cy="51" r="27" fill="none" stroke="#f0a99f" stroke-width="1" opacity=".3" transform="translate(-1 -1)"/>
+      <g transform="translate(50 51)" fill="#5e2224" opacity=".9">
+        <ellipse rx="6" ry="10" transform="translate(0 -9)"/>
+        <ellipse rx="6" ry="10" transform="rotate(72) translate(0 -9)"/>
+        <ellipse rx="6" ry="10" transform="rotate(144) translate(0 -9)"/>
+        <ellipse rx="6" ry="10" transform="rotate(216) translate(0 -9)"/>
+        <ellipse rx="6" ry="10" transform="rotate(288) translate(0 -9)"/>
+        <circle r="4" fill="#e0857b"/>
+      </g>
+      <path d="M30 26c6-6 16-9 24-8" stroke="#f6c2b8" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".35"/>
+    </svg>
+  </section>
+  </div>
+
+  <p class="hint-line"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to write &nbsp;·&nbsp; <kbd>Alt</kbd> + <kbd>1</kbd>–<kbd>4</kbd> to switch mode</p>
+</main>
+
+<footer class="credits">
+  <div class="credits-inner">
+    <p class="made">Developed by <strong>Calmity</strong></p>
+    <p>Inspired by <a href="https://tv.violet-evergarden.jp/" target="_blank" rel="noopener noreferrer"><em>Violet Evergarden</em></a>.</p>
+    <p>Violet Evergarden &copy; Kana Akatsuki / Kyoto Animation.</p>
+    <p>A non-commercial fan project. Not affiliated with or endorsed by Kyoto Animation.</p>
+  </div>
+</footer>
+
+<!-- Settings -->
+<dialog id="settingsDlg">
+  <form id="settingsForm">
+    <div class="dlg-head"><h2>Settings</h2></div>
+    <div class="dlg-body">
+      <p class="welcome" id="welcome" hidden>Paste your free key below and press Save. I'll carry on with your letter.</p>
+      <div class="field">
+        <label for="keyInput">Your own Gemini API key (optional)</label>
+        <div class="row">
+          <input class="input" id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key">
+          <button class="btn" type="button" id="toggleKey">Show</button>
+        </div>
+        <div class="hint">Not needed to start: everyone gets a few free letters a day. Add your own free key to keep writing after that. <a href="#" id="keyGuideLink">How do I get one?</a> It's saved only in this browser.</div>
+      </div>
+      <div class="field">
+        <label for="modelSelect">Model</label>
+        <div class="row">
+          <select id="modelSelect"></select>
+          <button class="btn" type="button" id="refreshModels">Refresh</button>
+        </div>
+        <div class="hint" id="modelHint">Only used with your own key. The cheapest "Flash-Lite" model is picked automatically.</div>
+      </div>
+      <div class="field">
+        <label for="nameInput">Your name (for the greeting)</label>
+        <input class="input" id="nameInput" type="text" autocomplete="off" placeholder="Your name">
+      </div>
+      <div class="field">
+        <span class="field-title">Sounds</span>
+        <label class="check"><input type="checkbox" id="sfxInput"> Letter sounds (typewriter, finish ring, stamp)</label>
+        <label class="check"><input type="checkbox" id="keysInput"> Keyboard clicks while I type</label>
+        <div class="row">
+          <input type="range" id="volInput" min="0" max="100" step="5" aria-label="Volume">
+          <span class="vol-val" id="volVal">60%</span>
+        </div>
+      </div>
+      <div class="field cursor-field">
+        <span class="field-title">Cursor</span>
+        <label class="check"><input type="checkbox" id="cursorInput"> Fountain pen cursor</label>
+      </div>
+      <div class="note">Heads up: on Gemini's free tier, Google may use what you send to improve its products. Avoid pasting anything confidential.</div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn ghost" type="button" id="cancelSettings">Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- History -->
+<dialog id="historyDlg">
+  <div class="dlg-head">
+    <h2>Letters sent</h2>
+    <button class="btn ghost" type="button" id="closeHistory">Close</button>
+  </div>
+  <div class="dlg-body"><ul class="history-list" id="historyList"></ul></div>
+  <div class="dlg-foot">
+    <button class="btn ghost danger" type="button" id="clearHistory">Clear all letters</button>
+  </div>
+</dialog>
+
+<!-- Info (placeholder; the real page comes later) -->
+<dialog id="infoDlg">
+  <div class="dlg-head">
+    <h2>Info</h2>
+    <button class="btn ghost" type="button" id="closeInfo">Close</button>
+  </div>
+  <div class="dlg-body">
+    <p class="welcome">This page is still being written.</p>
+    <p class="empty" style="padding:0 0 12px">Check back soon.</p>
+    <div class="info-key"><button class="btn" type="button" id="infoKeyGuide">How to get your own free key</button></div>
+  </div>
+</dialog>
+
+<!-- How to get your own free key -->
+<dialog id="keyGuideDlg">
+  <div class="dlg-head">
+    <h2>Get your own free key</h2>
+    <button class="btn ghost" type="button" id="closeKeyGuide">Close</button>
+  </div>
+  <div class="dlg-body">
+    <p class="welcome">It's free, takes about a minute, and lets you keep writing as much as you like.</p>
+    <ol class="guide-steps">
+      <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><strong>Google AI Studio</strong></a> and sign in with your Google account.</li>
+      <li>Press <strong>Create API key</strong>. If it asks for a project, pick the one it suggests. No card or payment is needed.</li>
+      <li>Copy the key (a long code starting with <code>AIza</code>), come back here, and paste it into <strong>Settings</strong>. Press Save and you're done.</li>
+    </ol>
+    <div class="note">Your key is saved only in this browser and sent only to Google. On Google's free tier, Google may use what you send to improve its products, so avoid pasting anything confidential.</div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn primary" type="button" id="guideToSettings">I have my key, open Settings</button>
+  </div>
+</dialog>
+
+<button class="to-top" id="toTop" type="button" title="Back to top" aria-label="Back to top" tabindex="-1">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5h12"/><path d="M7 15l5-5 5 5"/><path d="M12 10v10"/></svg>
+</button>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/prompts.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

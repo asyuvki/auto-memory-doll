@@ -1,0 +1,8 @@
+{
+  "name": "auto-memory-doll",
+  "private": true,
+  "description": "Auto Memory Doll: a personal ghostwriter. The website is in public/, the shared-key function in netlify/functions/.",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}

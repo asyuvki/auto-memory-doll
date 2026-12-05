@@ -1,0 +1,631 @@
+/* Auto Memory Doll: the page
+   Everything you see and click: theme, greeting, desk objects, letter animation, dialogs.
+   Uses storage.js, audio.js and api.js, which load first. */
+(() => {
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Elements ---------- */
+  const $ = (id) => document.getElementById(id);
+  const draft = $('draft'), output = $('output'), fixBtn = $('fixBtn'), seal = $('seal');
+  const outCard = $('outCard'), errorBox = $('error'), changesBox = $('changes');
+  const settingsDlg = $('settingsDlg'), keyInput = $('keyInput'), modelSelect = $('modelSelect'), modelHint = $('modelHint'), nameInput = $('nameInput');
+  const historyDlg = $('historyDlg'), historyList = $('historyList');
+  const modeBtn = $('modeBtn'), modeMenu = $('modeMenu');
+
+  let mode = MODES[lsGet(K.mode, '')] ? lsGet(K.mode, '') : 'natural';
+  let busy = false;
+  let runAfterSave = false;
+  let typingJob = 0;
+
+  /* ---------- Light / dark mode (dark by default, choice saved in this browser) ---------- */
+  const themeBtn = $('themeBtn');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  function isLight() { return document.documentElement.dataset.theme === 'light'; }
+  function applyTheme(light) {
+    if (light) {
+      document.documentElement.dataset.theme = 'light';
+      // Only download the full wallpaper once light mode is actually used.
+      if (!$('wall').style.backgroundImage) $('wall').style.backgroundImage = "url('assets/decals/background-light.jpg')";
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    const label = light ? 'Switch to dark mode' : 'Switch to light mode';
+    themeBtn.title = label; themeBtn.setAttribute('aria-label', label);
+    if (themeMeta) themeMeta.content = light ? '#e8e2d4' : '#11161d';
+  }
+  applyTheme(isLight());
+  themeBtn.addEventListener('click', () => {
+    const light = !isLight();
+    applyTheme(light);
+    lsSet(K.theme, light ? 'light' : 'dark');
+  });
+
+  /* ---------- Custom cursor: a brass fountain-pen nib (PC only, can be turned off in Settings) ---------- */
+  const NIB_PATH = 'M12 2C13.6 6 17 9.5 17 14L15.5 21H8.5L7 14C7 9.5 10.4 6 12 2Z';
+  const NIB_DEFS = '<defs><linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#6e5121"/><stop offset=".5" stop-color="#dcb76c"/><stop offset="1" stop-color="#8c6a2c"/></linearGradient></defs>';
+  const nibBody = () =>
+    `<path d="${NIB_PATH}" fill="none" stroke="#fff6e4" stroke-opacity=".9" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="${NIB_PATH}" fill="url(#b)" stroke="#1b120a" stroke-width="1.1" stroke-linejoin="round"/>` +
+    `<path d="M7.7 17.2H16.3" stroke="#1b120a" stroke-width=".9"/>` +
+    `<path d="M12 3.6V12.4" stroke="#1b120a" stroke-width="1"/><circle cx="12" cy="13.6" r="1.3" fill="#1b120a"/>`;
+  const CURSOR_SVGS = {
+    // Default: nib pointing up-left, the very tip is the hotspot
+    default: [`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${NIB_DEFS}<g transform="translate(-10 0) rotate(-45 12 2)">${nibBody()}</g></svg>`, 2, 2],
+    // Clickable: a more upright, tilted nib with a little burgundy wax seal
+    pointer: [`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${NIB_DEFS}<g transform="translate(-9 0) rotate(-20 12 2)">${nibBody()}</g><circle cx="18.6" cy="18.6" r="4.4" fill="#8f3b3d" stroke="#fff6e4" stroke-opacity=".9" stroke-width="1.4"/><circle cx="18.6" cy="18.6" r="1.6" fill="#d98a7f"/></svg>`, 3, 2],
+    // Text areas: a crisp ink I-beam with a light outline so selecting text stays easy
+    text: [`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke-linecap="round"><path d="M8.5 3.5Q12 3.5 12 6.5V17.5Q12 20.5 8.5 20.5M15.5 3.5Q12 3.5 12 6.5M12 17.5Q12 20.5 15.5 20.5M10 12H14" stroke="#fff6e4" stroke-opacity=".9" stroke-width="3.4"/><path d="M8.5 3.5Q12 3.5 12 6.5V17.5Q12 20.5 8.5 20.5M15.5 3.5Q12 3.5 12 6.5M12 17.5Q12 20.5 15.5 20.5M10 12H14" stroke="#241a10" stroke-width="1.4"/></g></svg>`, 12, 12]
+  };
+  const cursorCapable = !!window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches && !reducedMotion;
+  if (!cursorCapable) { const f = document.querySelector('.cursor-field'); if (f) f.hidden = true; }
+  function applyCursor() {
+    const on = cursorCapable && lsGet(K.cursor, '1') === '1';
+    const root = document.documentElement;
+    root.classList.toggle('pen-cursor', on);
+    if (!on) return;
+    for (const [name, [svg, x, y]] of Object.entries(CURSOR_SVGS)) {
+      const fallback = name === 'default' ? 'auto' : name;
+      root.style.setProperty(`--cur-${name}`, `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${fallback}`);
+    }
+  }
+  applyCursor();
+
+  /* ---------- Wallpaper reveal (dark mode): a soft spot with a fading trail follows the mouse (PC only) ---------- */
+  (function wallpaperReveal() {
+    const el = $('reveal');
+    if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    el.style.backgroundImage = "url('assets/decals/background-web.jpg')";
+
+    const RADIUS = 210;          // ~420px spot
+    const IDLE_MS = 1200;        // fade out after the mouse rests this long
+    const HIDDEN = 'linear-gradient(transparent, transparent)';
+    const target = { x: 0, y: 0 }, head = { x: 0, y: 0 };
+    let alpha = 0, wantAlpha = 0, lastMove = 0, running = false, seen = false;
+    let trail = [];              // { x, y, life }
+
+    const spot = (x, y, r, a) =>
+      `radial-gradient(circle ${r.toFixed(0)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px, ` +
+      `rgba(0,0,0,${a.toFixed(3)}) 0%, rgba(0,0,0,${(a * 0.55).toFixed(3)}) 50%, transparent 100%)`;
+
+    function setMask(m) { el.style.webkitMaskImage = m; el.style.maskImage = m; }
+
+    function frame(now) {
+      if (now - lastMove > IDLE_MS) wantAlpha = 0;
+      const ease = reducedMotion ? 1 : 0.16;
+      head.x += (target.x - head.x) * ease;
+      head.y += (target.y - head.y) * ease;
+      alpha += (wantAlpha - alpha) * 0.08;
+
+      if (!reducedMotion) {
+        const last = trail[trail.length - 1];
+        if (alpha > 0.05 && (!last || Math.hypot(head.x - last.x, head.y - last.y) > 8)) {
+          trail.push({ x: head.x, y: head.y, life: 0.6 * alpha });
+          if (trail.length > 12) trail.shift();
+        }
+        trail.forEach(p => { p.life -= 0.022; });
+        trail = trail.filter(p => p.life > 0.01);
+      }
+
+      if (alpha < 0.01 && !trail.length && wantAlpha === 0) {
+        setMask(HIDDEN); running = false; return;
+      }
+      const layers = trail.map(p => spot(p.x, p.y, RADIUS * (0.7 + p.life * 0.5), p.life * 0.6));
+      layers.push(spot(head.x, head.y, RADIUS, alpha));
+      setMask(layers.join(','));
+      requestAnimationFrame(frame);
+    }
+
+    window.addEventListener('mousemove', e => {
+      if (isLight()) return;     // light mode shows the whole wallpaper, nothing to reveal
+      target.x = e.clientX; target.y = e.clientY;
+      if (!seen) { head.x = target.x; head.y = target.y; seen = true; }
+      wantAlpha = 1; lastMove = performance.now();
+      if (!running) { running = true; requestAnimationFrame(frame); }
+    }, { passive: true });
+    document.addEventListener('mouseout', e => { if (!e.relatedTarget) { wantAlpha = 0; seen = false; } });
+    window.addEventListener('blur', () => { wantAlpha = 0; });
+  })();
+
+  /* ---------- Petals ---------- */
+  if (!reducedMotion) {
+    const box = $('petals');
+    for (let i = 0; i < 8; i++) {
+      const p = document.createElement('span');
+      p.className = 'petal';
+      p.style.left = (Math.random() * 100) + 'vw';
+      p.style.animationDuration = (18 + Math.random() * 14) + 's';
+      p.style.animationDelay = (-Math.random() * 30) + 's';
+      box.appendChild(p);
+    }
+    // Paper sheets: fewer on phones, each with its own size, speed, sway and tumble.
+    const sheets = matchMedia('(max-width: 600px)').matches ? 3 : 6;
+    for (let i = 0; i < sheets; i++) {
+      const s = document.createElement('span');
+      s.className = 'paper-fall';
+      const scale = 0.7 + Math.random() * 0.6;
+      s.style.left = (4 + (i + Math.random() * 0.8) * (92 / sheets)) + 'vw';   // spread across the width
+      s.style.width = (26 * scale).toFixed(1) + 'px';
+      s.style.height = (34 * scale).toFixed(1) + 'px';
+      const dur = 24 + Math.random() * 14;
+      s.style.animationDuration = dur + 's';
+      s.style.animationDelay = (-Math.random() * dur) + 's';
+      const sheet = document.createElement('i');
+      sheet.style.animationDuration = (6 + Math.random() * 5) + 's';
+      const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(1) + 'deg';
+      sheet.style.setProperty('--rz', rnd(-80, 80));                                   // base angle: portrait, slanted or landscape
+      sheet.style.setProperty('--sw', rnd(8, 18));                                     // how far it rocks around that angle
+      sheet.style.setProperty('--tx', (Math.random() < .5 ? '-' : '') + rnd(25, 50));  // forward/back tilt
+      sheet.style.setProperty('--ty', (Math.random() < .5 ? '-' : '') + rnd(20, 45));  // side-to-side tilt
+      sheet.style.animationDelay = (-Math.random() * 6) + 's';
+      s.appendChild(sheet);
+      box.appendChild(s);
+    }
+  }
+
+  /* ---------- Greeting: the whole line is erased and retyped, always centred ---------- */
+  function greetingTitles() {
+    const h = new Date().getHours();
+    const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    return [
+      [part, ''], ['Welcome back', ''], ['Hello again', ''], ['Ready when you are', ''],
+      ['What shall we write', '?'], ['A letter for someone', '?'], ["Let's find the words", ''],
+      ['Back at the desk', ''], ["The typewriter's ready", ''], ['Who needs a reply', '?']
+    ];
+  }
+  const greetH1 = $('greetH1'), gText = $('gText');
+  let greetIndex = -1, greetBusy = false;
+  function pickLine() {
+    const titles = greetingTitles();
+    let i; do { i = Math.floor(Math.random() * titles.length); } while (i === greetIndex && titles.length > 1);
+    greetIndex = i;
+    const [phrase, end] = titles[i];
+    const name = lsGet(K.name, '').trim();
+    return phrase + (name ? ', ' + name : '') + end;
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function typeGreeting(first) {
+    if (greetBusy) return;
+    greetBusy = true;
+    const line = pickLine();
+    greetH1.setAttribute('aria-label', line);
+    if (reducedMotion) { gText.textContent = line; greetBusy = false; return; }
+    greetH1.classList.add('g-typing');
+    if (!first) {
+      for (let t = gText.textContent; t.length; ) { t = t.slice(0, -1); gText.textContent = t; await wait(16); }
+      await wait(180);
+    }
+    for (let i = 1; i <= line.length; i++) { gText.textContent = line.slice(0, i); await wait(30 + Math.random() * 25); }
+    greetH1.classList.remove('g-typing');
+    greetBusy = false;
+  }
+  function updateGreeting(titleOnly) {
+    const subs = [
+      'Who are we writing to today?',
+      "Tell me what you mean. I'll find the words.",
+      'Messy thoughts in, clear letter out.',
+      'Every message deserves the right words.',
+      "Write it rough. I'll tidy it up.",
+      'Which client is waiting on a reply?',
+      'Your words, just clearer.',
+      "Say it your way. I'll make it read right.",
+      "Ink's fresh, paper's ready."
+    ];
+    // Small line: a new one each visit (not the same as last time). It stays put while the big line rotates.
+    const last = lsGet(K.lastGreet, '');
+    let si; do { si = Math.floor(Math.random() * subs.length); } while (String(si) === last && subs.length > 1);
+    lsSet(K.lastGreet, String(si));
+    if (!titleOnly) $('greetSub').textContent = subs[si];
+  }
+  updateGreeting();
+  setTimeout(() => typeGreeting(true), reducedMotion ? 0 : 450);
+
+  // Rewrite the big line every 9 seconds (paused while the tab is hidden).
+  const GREET_EVERY = 9000;
+  setInterval(() => { if (!document.hidden) typeGreeting(false); }, GREET_EVERY);
+
+  /* ---------- Header plank: shown at the top of the page, fades out once you scroll ---------- */
+  {
+    const topBar = document.querySelector('.top'), toTop = $('toTop');
+    const onScroll = () => {
+      topBar.classList.toggle('scrolled', window.scrollY > 8);
+      const show = window.scrollY > Math.min(400, window.innerHeight * 0.5);   // back-to-top appears once you're well down the page
+      toTop.classList.toggle('show', show);
+      toTop.tabIndex = show ? 0 : -1;
+    };
+    toTop.addEventListener('click', () => {
+      autoFollow = false;   // don't let the letter auto-scroll pull you back down
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      toTop.blur();
+    });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  /* ---------- Sound button and key clicks (the sound files are set up in js/audio.js) ---------- */
+  function renderSound() {
+    const m = muted();
+    $('soundBtn').setAttribute('aria-pressed', String(!m));
+    $('soundOn').hidden = m; $('soundOff').hidden = !m;
+    $('soundBtn').title = m ? 'Sounds: off' : 'Sounds: on';
+  }
+  $('soundBtn').addEventListener('click', () => { lsSet(K.muted, muted() ? '0' : '1'); renderSound(); });
+  renderSound();
+
+  // Keyboard clicks while typing in the draft box.
+  let lastKey = 0;
+  draft.addEventListener('keydown', (e) => {
+    if (!keysOn() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (!(k.length === 1 || k === 'Backspace' || k === 'Delete' || k === 'Enter' || k === 'Tab')) return;
+    const now = performance.now();
+    if (now - lastKey < 25) return;
+    lastKey = now;
+    SND.key.play(0.85 + Math.random() * 0.3);
+  });
+
+  /* ---------- Category tabs: Polish (works now) and Ghostwrite (coming soon) ---------- */
+  $('catGhost').addEventListener('click', () => toast('Ghostwrite is coming soon'));
+
+  /* ---------- Mode menu ---------- */
+  const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  MODE_IDS.forEach((id) => {
+    const m = MODES[id];
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'menu-item'; b.dataset.mode = id; b.setAttribute('role', 'menuitemradio');
+    b.innerHTML = `<span class="mi-title">${m.title}</span><span class="mi-desc">${m.desc}</span><span class="mi-check">${checkSvg}</span>`;
+    b.addEventListener('click', () => { setMode(id); closeMenu(); draft.focus(); });
+    modeMenu.appendChild(b);
+  });
+  const foot = document.createElement('div');
+  foot.className = 'menu-foot';
+  foot.innerHTML = 'Shortcut: <kbd>Alt</kbd> + <kbd>1</kbd> to <kbd>4</kbd>';
+  modeMenu.appendChild(foot);
+
+  function setMode(id) {
+    mode = id; lsSet(K.mode, id);
+    $('modeName').textContent = MODES[id].title;
+    modeMenu.querySelectorAll('.menu-item').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === id)));
+  }
+  function openMenu() {
+    // Open downward, but flip upward if it would run past the bottom of the page or screen
+    // (otherwise the page grows and the footer looks like it jumps up).
+    const pageBottom = document.documentElement.scrollHeight - window.scrollY;
+    modeMenu.classList.remove('up');
+    modeMenu.classList.add('open'); modeBtn.setAttribute('aria-expanded', 'true');
+    const r = modeMenu.getBoundingClientRect(), b = modeBtn.getBoundingClientRect();
+    if (r.bottom > Math.min(window.innerHeight, pageBottom) - 8 && b.top > window.innerHeight - b.bottom) modeMenu.classList.add('up');
+    const cur = modeMenu.querySelector('[aria-checked="true"]'); if (cur) cur.focus();
+  }
+  function closeMenu() { modeMenu.classList.remove('open'); modeBtn.setAttribute('aria-expanded', 'false'); }
+  modeBtn.addEventListener('click', (e) => { e.stopPropagation(); modeMenu.classList.contains('open') ? closeMenu() : openMenu(); });
+  document.addEventListener('click', (e) => { if (!modeMenu.contains(e.target) && !modeBtn.contains(e.target)) closeMenu(); });
+  modeMenu.addEventListener('keydown', (e) => {
+    const items = [...modeMenu.querySelectorAll('.menu-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+  setMode(mode);
+
+  /* ---------- Text boxes (draft is NOT saved between visits) ---------- */
+  function grow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  draft.value = '';
+  const countWords = (t) => (t.trim().match(/\S+/g) || []).length;
+  function onDraftChange() {
+    const n = countWords(draft.value);
+    $('draftCount').textContent = `${n} word${n === 1 ? '' : 's'}`;
+    fixBtn.disabled = busy || !draft.value.trim();
+    grow(draft);
+  }
+  draft.addEventListener('input', onDraftChange);
+  output.addEventListener('input', () => grow(output));
+  onDraftChange();
+
+  $('clearBtn').addEventListener('click', () => {
+    typingJob++;
+    draft.value = ''; output.value = ''; onDraftChange(); grow(output); showChanges([]); showError(''); hideSeal(); hideLetter(); draft.focus();
+  });
+
+  /* ---------- UI state ---------- */
+  function setBusy(on) {
+    busy = on;
+    fixBtn.disabled = on || !draft.value.trim(); $('redoBtn').disabled = on;
+    fixBtn.classList.toggle('is-busy', on);
+    outCard.classList.toggle('busy', on);
+  }
+  // The letter stays hidden until there's something to show, then feeds out like paper.
+  const letterSlot = $('letterSlot');
+  letterSlot.addEventListener('animationend', () => letterSlot.classList.remove('feeding'));
+  function showLetter(animate) {
+    if (!letterSlot.hidden) return;
+    letterSlot.hidden = false;
+    if (animate && !reducedMotion) {
+      letterSlot.classList.remove('feeding'); void letterSlot.offsetWidth; letterSlot.classList.add('feeding');
+    }
+    // Bring it into view on smaller screens once it has room.
+    setTimeout(() => {
+      const r = outCard.getBoundingClientRect();
+      if (r.bottom > window.innerHeight) outCard.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+    }, reducedMotion ? 0 : 300);
+  }
+  function hideLetter() { letterSlot.hidden = true; letterSlot.classList.remove('feeding'); }
+  function showError(msg) { errorBox.classList.remove('limit'); errorBox.textContent = msg; errorBox.classList.toggle('show', !!msg); }
+  // Out of shared letters (or none on this copy of the site): getting your own free key comes first, "tomorrow" second.
+  function showLimit(kind) {
+    const head = {
+      visitor: "That's all your shared letters for today.",
+      shared: "Today's shared letters are all used up.",
+      unavailable: "Shared letters aren't available here."
+    }[kind] || "Shared letters aren't available right now.";
+    errorBox.textContent = '';
+    errorBox.classList.add('show', 'limit');
+    const h = document.createElement('p'); h.className = 'limit-head'; h.textContent = head;
+    const p = document.createElement('p'); p.className = 'limit-body';
+    p.textContent = 'Add your own free Google key and keep writing straight away. It takes about a minute, and your draft stays right here.';
+    const row = document.createElement('div'); row.className = 'limit-row';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary'; b.textContent = 'Get my free key';
+    b.addEventListener('click', () => { runAfterSave = true; openKeyGuide(); });
+    row.appendChild(b);
+    if (kind !== 'unavailable') {
+      const later = document.createElement('span'); later.className = 'limit-later'; later.textContent = 'or come back tomorrow';
+      row.appendChild(later);
+    }
+    errorBox.append(h, p, row);
+  }
+  function showChanges(list) {
+    changesBox.innerHTML = '';
+    const items = (list || []).filter(Boolean).slice(0, 5);
+    if (items.length) {
+      const l = document.createElement('span'); l.className = 'label'; l.textContent = 'Edits'; changesBox.appendChild(l);
+      items.forEach(c => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = c; changesBox.appendChild(s); });
+    }
+    changesBox.classList.toggle('show', items.length > 0);
+  }
+  const postage = document.querySelector('.postage');
+  postage.addEventListener('animationend', () => postage.classList.remove('stamp'));
+  const OFFICIAL_SITE = 'https://tv.violet-evergarden.jp/';
+  function openOfficial() {
+    if (!postage.classList.contains('show')) return;
+    window.open(OFFICIAL_SITE, '_blank', 'noopener');
+  }
+  postage.addEventListener('click', openOfficial);
+  postage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOfficial(); } });
+  function hideSeal() { seal.classList.remove('show', 'stamp'); postage.classList.remove('show', 'stamp'); postage.tabIndex = -1; }
+  function showPostage(animate) {
+    postage.classList.remove('show', 'stamp');
+    void postage.getBoundingClientRect();
+    postage.classList.add('show');
+    postage.tabIndex = 0;
+    if (animate) {
+      if (!reducedMotion) postage.classList.add('stamp');
+      if (sfxOn()) setTimeout(() => SND.stamp.play(0.8), reducedMotion ? 0 : 180);
+    }
+  }
+  // Wax seal first, then the postage stamp once the seal has landed.
+  function stampSeal(animate) {
+    hideSeal();
+    void seal.getBoundingClientRect();
+    seal.classList.add('show');
+    if (!animate) { showPostage(false); return; }
+    if (!reducedMotion) seal.classList.add('stamp');
+    if (sfxOn()) setTimeout(() => SND.stamp.play(), reducedMotion ? 0 : 200);
+    const job = typingJob;
+    setTimeout(() => { if (job === typingJob) showPostage(true); }, reducedMotion ? 120 : 380);
+  }
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+
+  /* Auto-scroll: while a letter is being written, keep its end in view so you can read it as it types.
+     Stops for the rest of that letter as soon as you scroll yourself, and never pushes the top of the letter off-screen. */
+  let autoFollow = false;
+  function followLetter(smooth) {
+    if (!autoFollow || letterSlot.hidden) return;
+    const slot = letterSlot.getBoundingClientRect(), card = outCard.getBoundingClientRect();
+    const d = Math.min(slot.bottom + 24 - window.innerHeight, card.top - 16);
+    if (d > 1) window.scrollTo({ top: window.scrollY + d, behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
+  }
+  const stopFollow = () => { autoFollow = false; };
+  window.addEventListener('wheel', stopFollow, { passive: true });
+  window.addEventListener('touchmove', stopFollow, { passive: true });
+  window.addEventListener('keydown', e => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key) && e.target === document.body) stopFollow(); });
+
+  /* Types the letter out with typewriter clicks, rings when done, then stamps the seal. */
+  function typeOut(text, onDone) {
+    const job = ++typingJob;
+    if (reducedMotion || !text) { output.value = text; grow(output); followLetter(true); onDone(); return; }
+    const total = Math.min(900, 14 * text.length + 200);
+    const start = performance.now();
+    let lastClick = 0;
+    function frame(now) {
+      if (job !== typingJob) return;
+      const p = Math.min(1, (now - start) / total);
+      output.value = text.slice(0, Math.ceil(p * text.length));
+      grow(output);
+      followLetter(false);
+      if (sfxOn() && now - lastClick > 55 + Math.random() * 25) { SND.type.play(0.8 + Math.random() * 0.4); lastClick = now; }
+      if (p < 1) requestAnimationFrame(frame); else onDone();
+    }
+    requestAnimationFrame(frame);
+  }
+  function finishLetter(changes) {
+    showChanges(changes);
+    followLetter(true);   // the edit chips under the letter come into view too
+    if (!sfxOn()) { stampSeal(true); return; }
+    // Ring + carriage slide, then the stamp right as the slide finishes (~1.1s into Finish.mp3),
+    // so the seal lands on the carriage's final clunk instead of after a pause.
+    const job = typingJob;
+    SND.finish.play();
+    setTimeout(() => { if (job === typingJob) stampSeal(true); }, 1100);
+  }
+
+  async function run() {
+    if (busy) return;
+    const text = draft.value.trim();
+    if (!text) { draft.focus(); return; }
+    typingJob++;
+    showError(''); showChanges([]); hideSeal(); setBusy(true); showLetter(true);
+    autoFollow = true;
+    const m = mode;
+    try {
+      const r = await polish(text, m);
+      setBusy(false);
+      typeOut(r.output, () => finishLetter(r.changes));
+      addHistory({ t: Date.now(), mode: m, input: text, output: r.output, changes: r.changes });
+      if (typeof r.left === 'number' && r.left <= 3) {
+        setTimeout(() => toast(r.left === 0 ? 'That was your last shared letter today' : `${r.left} shared letter${r.left === 1 ? '' : 's'} left today`), 2600);
+      }
+    } catch (e) {
+      setBusy(false);
+      if (e instanceof LimitError) showLimit(e.kind);
+      else showError(e instanceof TypeError ? 'Couldn\'t reach Gemini. Check your internet connection.' : (e.message || 'Something went wrong.'));
+    }
+  }
+  fixBtn.addEventListener('click', run);
+  $('redoBtn').addEventListener('click', run);
+
+  /* ---------- Copy ---------- */
+  $('copyBtn').addEventListener('click', async () => {
+    const t = output.value;
+    if (!t) return;
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { output.select(); document.execCommand('copy'); output.setSelectionRange(0, 0); }
+    $('copyLabel').textContent = 'Copied';
+    toast('Letter copied');
+    setTimeout(() => { $('copyLabel').textContent = 'Copy'; }, 1500);
+  });
+
+  /* ---------- Keyboard shortcuts ---------- */
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+    if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); setMode(MODE_IDS[+e.key - 1]); }
+    if (e.key === 'Escape') closeMenu();
+  });
+
+  /* ---------- Settings ---------- */
+  function fillModelSelect(list, selected) {
+    const names = Array.from(new Set([selected, ...list].filter(Boolean)));
+    modelSelect.innerHTML = '';
+    names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; modelSelect.appendChild(o); });
+    modelSelect.value = selected;
+  }
+  async function refreshModels(autoPick) {
+    const key = keyInput.value.trim();
+    if (!key) { modelHint.textContent = 'Add your API key first.'; return; }
+    modelHint.textContent = 'Checking available models...';
+    try {
+      const list = await fetchModels(key);
+      if (!list.length) { modelHint.textContent = 'No suitable models found for this key.'; return; }
+      lsSet(K.models, JSON.stringify(list));
+      const pick = autoPick || !list.includes(modelSelect.value) ? list[0] : modelSelect.value;
+      fillModelSelect(list, pick);
+      modelHint.textContent = `Key works. Using ${pick}.`;
+    } catch (e) {
+      modelHint.textContent = e instanceof TypeError ? 'Couldn\'t reach Google. Check your internet connection.' : e.message;
+    }
+  }
+  const volInput = $('volInput');
+  volInput.addEventListener('input', () => { $('volVal').textContent = volInput.value + '%'; });
+  function openSettings(first) {
+    closeMenu();
+    $('welcome').hidden = !first;
+    keyInput.value = lsGet(K.key, '');
+    keyInput.type = 'password'; $('toggleKey').textContent = 'Show';
+    nameInput.value = lsGet(K.name, '');
+    $('sfxInput').checked = lsGet(K.sfx, '1') === '1';
+    $('keysInput').checked = lsGet(K.keys, '1') === '1';
+    $('cursorInput').checked = lsGet(K.cursor, '1') === '1';
+    volInput.value = lsGet(K.vol, '60'); $('volVal').textContent = volInput.value + '%';
+    let saved = [];
+    try { saved = JSON.parse(lsGet(K.models, '[]')) || []; } catch (e) {}
+    fillModelSelect(saved, currentModel());
+    modelHint.textContent = 'Only used with your own key. The cheapest "Flash-Lite" model is picked automatically.';
+    settingsDlg.showModal();
+    if (!keyInput.value) keyInput.focus();
+  }
+  $('settingsBtn').addEventListener('click', () => openSettings(false));
+  $('toggleKey').addEventListener('click', () => {
+    const show = keyInput.type === 'password';
+    keyInput.type = show ? 'text' : 'password';
+    $('toggleKey').textContent = show ? 'Hide' : 'Show';
+  });
+  $('refreshModels').addEventListener('click', () => refreshModels(false));
+  keyInput.addEventListener('change', () => { if (keyInput.value.trim()) refreshModels(true); });
+  $('cancelSettings').addEventListener('click', () => { runAfterSave = false; settingsDlg.close(); });
+
+  // Save runs on the Save button AND when you press Enter in any field.
+  $('settingsForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const key = keyInput.value.trim();
+    if (key) lsSet(K.key, key); else lsDel(K.key);
+    if (modelSelect.value) lsSet(K.model, modelSelect.value);
+    lsSet(K.name, nameInput.value.trim());
+    typeGreeting(false);   // retype the greeting with the new name
+    lsSet(K.sfx, $('sfxInput').checked ? '1' : '0');
+    lsSet(K.keys, $('keysInput').checked ? '1' : '0');
+    lsSet(K.vol, volInput.value);
+    lsSet(K.cursor, $('cursorInput').checked ? '1' : '0');
+    renderSound(); applyCursor();
+    settingsDlg.close();
+    toast('Settings saved');
+    if (runAfterSave && key) { runAfterSave = false; run(); }
+  });
+
+  /* ---------- Letters (history) — these ARE kept ---------- */
+  function renderHistory() {
+    const h = getHistory();
+    historyList.innerHTML = '';
+    if (!h.length) { historyList.innerHTML = '<li class="empty">No letters yet. Your last 30 will be kept here.</li>'; return; }
+    h.forEach(item => {
+      const li = document.createElement('li');
+      const b = document.createElement('button'); b.type = 'button';
+      const when = new Date(item.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const meta = document.createElement('span'); meta.className = 'h-meta'; meta.textContent = `${when} · ${(MODES[item.mode] || {}).title || item.mode}`;
+      const txt = document.createElement('span'); txt.className = 'h-text'; txt.textContent = item.output;
+      b.append(meta, txt);
+      b.addEventListener('click', () => {
+        typingJob++;
+        draft.value = item.input; output.value = item.output; onDraftChange(); grow(output);
+        showChanges(item.changes); showError(''); showLetter(true); stampSeal(false);
+        if (item.mode in MODES) setMode(item.mode);
+        historyDlg.close();
+      });
+      li.appendChild(b); historyList.appendChild(li);
+    });
+  }
+  $('historyBtn').addEventListener('click', openHistory);
+  function openHistory() { closeAllDialogs(); closeMenu(); renderHistory(); historyDlg.showModal(); }
+
+  /* ---------- Info (placeholder) ---------- */
+  const infoDlg = $('infoDlg');
+  function openInfo() { closeAllDialogs(); closeMenu(); infoDlg.showModal(); }
+  $('infoBtn').addEventListener('click', openInfo);
+  $('closeInfo').addEventListener('click', () => infoDlg.close());
+
+  /* ---------- Key guide ---------- */
+  const keyGuideDlg = $('keyGuideDlg');
+  function openKeyGuide() { closeAllDialogs(); closeMenu(); keyGuideDlg.showModal(); }
+  $('closeKeyGuide').addEventListener('click', () => { runAfterSave = false; keyGuideDlg.close(); });
+  $('guideToSettings').addEventListener('click', () => { const resume = runAfterSave; keyGuideDlg.close(); openSettings(resume); });
+  keyGuideDlg.addEventListener('cancel', () => { runAfterSave = false; });   // Esc
+  $('infoKeyGuide').addEventListener('click', openKeyGuide);
+  $('keyGuideLink').addEventListener('click', (e) => { e.preventDefault(); openKeyGuide(); });
+  function closeAllDialogs() { document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+
+  /* ---------- Desk objects: typewriter = main page, book = letters, envelope = info ---------- */
+  $('peekTypewriter').addEventListener('click', () => {
+    closeAllDialogs(); closeMenu();
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    draft.focus({ preventScroll: true });
+  });
+  $('peekBook').addEventListener('click', openHistory);
+  $('peekLetter').addEventListener('click', openInfo);
+  $('closeHistory').addEventListener('click', () => historyDlg.close());
+  $('clearHistory').addEventListener('click', () => { lsDel(K.history); renderHistory(); });
+
+  /* ---------- First run ---------- */
+  draft.focus();   // no key needed to start: letters use the shared key until you add your own
+})();

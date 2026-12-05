@@ -1,0 +1,7 @@
+# The website lives in public/. The shared-key function lives in netlify/functions/.
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
