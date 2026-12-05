@@ -132,10 +132,13 @@ Return JSON: {"subject": "<subject line, or an empty string>", "output": "<the f
     },
     reply: {
       title: 'Reply', desc: 'Paste what you got, say what you want back', category: 'ghostwrite',
-      fields: ['got', 'about', 'details'], required: ['got', 'about'],
+      fields: ['got', 'about', 'details'], required: ['got'],   // "what to say back" is optional: left empty, Gemini suggests a reply
       prompt: (f) => `MODE: REPLY
 - The brief has a message the user received and what the user wants to say back. Write the user's reply to that message.
-- Respond to what the received message actually says, using only what the user wants to say. If it asks something the user did not cover, do not answer it for them.
+${f.about
+    ? '- Respond to what the received message actually says, using only what the user wants to say. If it asks something the user did not cover, do not answer it for them.'
+    : `- The user did not say what to reply, so write a natural, fitting reply to the received message for them: respond warmly to what it says (thank them, react, acknowledge).
+- Do not agree to anything, accept or decline offers, commit to dates or plans, or state facts about the user. If the message asks a question that needs the user's own answer, leave a placeholder such as [YOUR ANSWER] for it.`}
 - Use the other person's name from the received message if it is there.
 ${f.kind === 'email'
     ? `- This is an email reply. The subject is "Re: " plus the original subject if one is visible, otherwise "Re: " plus a short subject.\n${EMAIL_FORMAT.split('\n').slice(1).join('\n')}\n- Do not quote the original email.`
@@ -178,7 +181,8 @@ ${f.kind === 'email'
     const b = [];
     if (f.to) b.push(`Who it is for: ${f.to}`);
     if (f.got) b.push(`The message the user received:\n<<<RECEIVED\n${f.got}\nRECEIVED>>>`);
-    b.push(`${mode === 'reply' ? 'What the user wants to say back' : 'What it is about'}: ${f.about}`);
+    if (f.about) b.push(`${mode === 'reply' ? 'What the user wants to say back' : 'What it is about'}: ${f.about}`);
+    else if (mode === 'reply') b.push('What the user wants to say back: (not given; suggest a fitting reply)');
     if (f.details) b.push(`Important details to include: ${f.details}`);
     return `${lines.join('\n')}\n\nWrite it from this brief. Everything between the markers is the brief.\n<<<BRIEF\n${b.join('\n\n')}\nBRIEF>>>`;
   }

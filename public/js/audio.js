@@ -11,9 +11,12 @@ function pool(file, size, gain) {
   let i = 0;
   return {
     el: items[0],
-    play(extra) {
+    // extra: volume multiplier. rate: speed, which also shifts the pitch (below 1 = deeper), used for the key clicks.
+    play(extra, rate) {
       const a = items[i]; i = (i + 1) % size;
       try {
+        a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
+        a.playbackRate = rate || 1;
         a.volume = Math.max(0, Math.min(1, volume() * gain * (extra || 1)));
         a.currentTime = 0;
         const p = a.play(); if (p && p.catch) p.catch(() => {});

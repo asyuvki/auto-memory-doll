@@ -255,15 +255,27 @@
   renderSound();
 
   // Keyboard clicks while typing in the draft box and the Ghostwrite boxes.
+  // Like a real keyboard: letters differ only slightly (a fixed, subtle pitch per key), while the big stabilised keys
+  // (Space, Enter, Backspace, Tab) are clearly deeper and "thockier". A tiny wobble keeps fast typing from sounding looped.
+  const BIG_KEYS = { Space: [0.8, 1.15], Enter: [0.84, 1.12], NumpadEnter: [0.84, 1.12], Backspace: [0.88, 1.05], Tab: [0.9, 1.05] };
+  function keyVoice(code) {
+    if (BIG_KEYS[code]) return BIG_KEYS[code];
+    let h = 2166136261;                                              // FNV-1a hash of the key's name, well mixed
+    for (const ch of code) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h >>>= 0;
+    const spread = ((h & 1023) / 1023) * 2 - 1;                      // -1 to 1, fixed for this key
+    return [1 + spread * 0.02, 0.97 + ((h >>> 10) & 255) / 255 * 0.06];   // subtle: pitch 0.98 to 1.02, volume 0.97 to 1.03
+  }
   let lastKey = 0;
   const keyClick = (e) => {
-    if (!keysOn() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!keysOn() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;   // holding a key clicks once, like a real one
     const k = e.key;
     if (!(k.length === 1 || k === 'Backspace' || k === 'Delete' || k === 'Enter' || k === 'Tab')) return;
     const now = performance.now();
     if (now - lastKey < 25) return;
     lastKey = now;
-    SND.key.play(0.85 + Math.random() * 0.3);
+    const [pitch, vol] = keyVoice(e.code || (k === ' ' ? 'Space' : k));
+    SND.key.play(vol * (0.95 + Math.random() * 0.1), pitch * (0.995 + Math.random() * 0.01));
   };
   [draft, 'gwGot', 'gwTo', 'gwAbout', 'gwDetails'].forEach(el => (typeof el === 'string' ? $(el) : el).addEventListener('keydown', keyClick));
 
@@ -288,7 +300,7 @@
   const ABOUT = {
     email: ["What's it about?", 'e.g. asking for an extension on my report, I was sick last week'],
     message: ['What do you want to say?', "e.g. tell the group I can't make it Saturday, maybe next week"],
-    reply: ['What do you want to say back?', "e.g. yes I'll send it Thursday, ask if PDF is ok"]
+    reply: ['What do you want to say back?', "e.g. yes I'll send it Thursday. Leave empty and I'll suggest a reply"]
   };
   const gwKey = () => gwMode + ':' + ghostFormat(gwMode, { kind: gwState.kind });
   function gwRaw() {
@@ -319,7 +331,7 @@
     $('gwKind').hidden = gwMode !== 'reply';
     $('gwKind').querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === gwState.kind)));
     ghostForm.querySelectorAll('.gw-field').forEach(el => { el.hidden = !m.fields.includes(el.dataset.f); });
-    $('gwAboutLabel').textContent = ABOUT[gwMode][0];
+    $('gwAboutLabel').innerHTML = esc(ABOUT[gwMode][0]) + (m.required.includes('about') ? '' : ' <em>optional</em>');
     gw.about.placeholder = ABOUT[gwMode][1];
     picks($('gwTone'), tonesFor(gwMode, f), TONE_NAMES, f.tone, v => { gwState.tone[gwKey()] = v; });
     picks($('gwLength'), ['short', 'medium'], { short: 'Short', medium: 'Medium' }, f.length, v => { gwState.length[gwKey()] = v; });
