@@ -8,7 +8,7 @@ const { MODES, buildRequest } = prompts;
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 export const DAILY_CAP_DEFAULT = 10;      // shared letters per visitor per day (override with DAILY_CAP)
 export const MAX_CHARS = 4000;            // longest draft accepted on the shared key
-const MODELS_DEFAULT = 'gemini-2.5-flash-lite,gemini-2.5-flash';   // tried in order when one is out of quota
+const MODELS_DEFAULT = 'gemini-3.5-flash-lite,gemini-3.5-flash';   // tried in order when one is out of quota
 
 const reply = (status, obj) => new Response(JSON.stringify(obj), {
   status,

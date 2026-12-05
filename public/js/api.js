@@ -1,7 +1,7 @@
 /* Auto Memory Doll: talking to Gemini
    With your own key: straight from the browser to Google. Without one: through the shared-key
    Netlify function at /.netlify/functions/generate. Needs prompts.js and storage.js first. */
-const DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const currentModel = () => lsGet(K.model, DEFAULT_MODEL);
 

@@ -1,4 +1,4 @@
-﻿# Auto Memory Doll: your personal ghostwriter
+# Auto Memory Doll: your personal ghostwriter
 
 Vibecoded by Calmity. A non-commercial fan project inspired by *Violet Evergarden* (© Kana Akatsuki / Kyoto Animation / Violet Evergarden Production Committee). Not affiliated with or endorsed by Kyoto Animation. Stamp artwork by YSCA.PL4Y.
 
@@ -47,7 +47,7 @@ Auto Memory Doll/
 
 The scripts load in order (prompts, storage, audio, api, app) as plain scripts, so the page still opens by double-clicking `public/index.html`.
 
-The shared-key function checks each visitor's daily allowance, then asks Gemini. If Flash-Lite is out of quota it tries Gemini 2.5 Flash. It needs one package, `@netlify/blobs`, which stores the daily counts.
+The shared-key function checks each visitor's daily allowance, then asks Gemini. If Flash-Lite is out of quota it tries Gemini 3.5 Flash. It needs one package, `@netlify/blobs`, which stores the daily counts.
 
 Some browsers block sound files when you double-click `index.html`. If that happens, run `python -m http.server 5173 --directory "Auto Memory Doll/public"` from the `Personal` folder and open http://localhost:5173.
 
@@ -104,7 +104,7 @@ The easiest way is [GitHub Desktop](https://desktop.github.com):
 2. Key: `GEMINI_API_KEY`. Value: the key from step 1.
 3. Optional extras, the same way:
    - `DAILY_CAP`: shared letters per visitor per day (default 10)
-   - `GEMINI_MODELS`: models to try in order (default `gemini-2.5-flash-lite,gemini-2.5-flash`)
+   - `GEMINI_MODELS`: models to try in order (default `gemini-3.5-flash-lite,gemini-3.5-flash`)
    - `IP_SALT`: any random text, used to scramble visitor IPs before counting
 4. Go to **Deploys > Trigger deploy > Deploy site**, so the new key is picked up.
 
