@@ -478,7 +478,7 @@ html.pen-cursor :is(button, input):disabled { cursor: var(--cur-default); }
 
 /* Back to top: a small glass tile like the cards (sharp uneven corners, gold inner rule), shown once you scroll down */
 .to-top {
-  position: fixed; z-index: 6; right: calc(24px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 6; right: calc(24px + env(safe-area-inset-right)); bottom: calc(80px + env(safe-area-inset-bottom));   /* sits above Netlify's 64px badge */
   width: 48px; height: 48px; padding: 0; display: grid; place-items: center;
   color: var(--gold);
   background-color: rgba(38, 32, 27, .8);
@@ -506,7 +506,7 @@ html[data-theme="light"] .to-top {
 }
 html[data-theme="light"] .to-top::before { border-color: rgba(150, 115, 60, .32); }
 html[data-theme="light"] .to-top:hover, html[data-theme="light"] .to-top:focus-visible { color: #6b4a16; border-color: rgba(150, 120, 75, .55); }
-@media (max-width: 600px) { .to-top { width: 44px; height: 44px; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); } }
+@media (max-width: 600px) { .to-top { width: 44px; height: 44px; right: calc(16px + env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom)); } }
 html[data-theme="light"] .peek { filter: drop-shadow(0 16px 24px rgba(50, 35, 15, .32)); }
 html[data-theme="light"] .peek:hover, html[data-theme="light"] .peek:focus-visible { filter: drop-shadow(0 22px 30px rgba(50, 35, 15, .4)) brightness(1.04); }
 @media (max-width: 1200px), (max-height: 560px) { .peek { display: none; } }
