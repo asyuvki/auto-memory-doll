@@ -30,7 +30,7 @@ function originAllowed(origin, env) {
 
 export async function handleGenerate(req, { ip, store, env, fetchImpl = fetch }) {
   if (req.method !== 'POST') return reply(405, { code: 'method', message: 'Use POST.' });
-  const key = env.GEMINI_API_KEY;
+  const key = String(env.GEMINI_API_KEY || '').trim();   // a stray space or line break from pasting breaks the key
   if (!key) return reply(503, { code: 'not_configured', message: "Shared letters aren't set up yet." });
   if (!originAllowed(req.headers.get('origin'), env)) return reply(403, { code: 'origin', message: 'Not allowed.' });
 
@@ -71,7 +71,10 @@ export async function handleGenerate(req, { ip, store, env, fetchImpl = fetch })
       return reply(200, { candidates: j.candidates, promptFeedback: j.promptFeedback, left: cap - used - 1 });
     }
     lastStatus = res.status;
-    console.error(`Gemini ${model} answered ${res.status}`);   // shows in Netlify's function logs
+    // Shows in Netlify's function logs, with Google's reason (never the key itself).
+    let why = '';
+    try { const e = await res.json(); why = (e.error && (e.error.status + ': ' + e.error.message)) || ''; } catch (e) {}
+    console.error(`Gemini ${model} answered ${res.status} ${why.slice(0, 300)}`);
     if (res.status === 429 || res.status === 404 || res.status >= 500) continue;   // limits are per model: try the next one
     break;
   }
