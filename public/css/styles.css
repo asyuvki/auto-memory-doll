@@ -284,9 +284,8 @@ html[data-theme="light"] .paper-fall > i { opacity: .85; box-shadow: 0 4px 10px 
 .postage.show { opacity: 1; pointer-events: auto; cursor: pointer; }
 .postage:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .postage.show:hover { transform: rotate(-3deg) translateY(-3px) scale(1.05); }
-/* Easter egg photo (a polaroid instead of the Violet stamp): a touch wider, and not a link */
+/* Easter egg photo (a polaroid instead of the Violet stamp): a touch wider; it links to the GitHub repo */
 .postage.calm { width: 78px; right: 100px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
-.postage.calm.show { cursor: default; }
 .postage.stamp { animation: postage .45s cubic-bezier(.2, .9, .3, 1.25) forwards; }
 @keyframes postage {
   0%   { opacity: 0; transform: scale(1.8) rotate(-22deg); }
@@ -441,7 +440,6 @@ input[type="range"] { flex: 1; accent-color: var(--accent-2); }
 html.pen-cursor, html.pen-cursor * { cursor: var(--cur-default); }
 html.pen-cursor :is(button, a, select, summary, label, [role="link"], [role="menuitemradio"], input[type="checkbox"], input[type="range"]),
 html.pen-cursor .postage.show { cursor: var(--cur-pointer); }
-html.pen-cursor .postage.calm.show { cursor: var(--cur-default); }
 html.pen-cursor :is(textarea, input[type="text"], input[type="password"], input:not([type])) { cursor: var(--cur-text); }
 html.pen-cursor :is(button, input):disabled { cursor: var(--cur-default); }
 
@@ -980,10 +978,33 @@ html[data-theme="light"] .switch input:checked + .sw-track::after { background: 
 #info-credits { padding-right: 150px; min-height: 260px; }
 .credits-polaroid {
   position: absolute; right: 4px; bottom: 6px; width: 120px; height: auto; transform: rotate(6deg);
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); user-select: none; -webkit-user-drag: none; pointer-events: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); transition: transform .25s ease; border-radius: 2px;
 }
+.credits-polaroid img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+.credits-polaroid:hover { transform: rotate(3deg) translateY(-3px) scale(1.05); }
+.credits-polaroid:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+html.pen-cursor .credits-polaroid { cursor: var(--cur-pointer); }
+html.reduce-motion .credits-polaroid, html.reduce-motion .postage { transition: none; }
 html[data-theme="light"] .credits-polaroid { filter: drop-shadow(0 8px 14px rgba(60, 40, 15, .25)); }
 @media (max-width: 600px) {
   #info-credits { padding-right: 0; min-height: 0; padding-bottom: 120px; }
   .credits-polaroid { width: 90px; bottom: 10px; right: 6px; }
 }
+
+/* GitHub mark after the developer's name (footer and Info › Credits) */
+.gh-link::after {
+  content: ''; display: inline-block; width: .9em; height: .9em; margin-left: .32em; vertical-align: -.1em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Gemini sparkle (disclaimer, Info › About and Info › Credits), in the same colour as the text around it */
+.gemini { white-space: nowrap; }
+.gemini::before {
+  content: ''; display: inline-block; width: .85em; height: .85em; margin-right: .22em; vertical-align: -.08em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12 6.6 17.4 12 24 12C17.4 12 12 17.4 12 24C12 17.4 6.6 12 0 12C6.6 12 12 6.6 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12 6.6 17.4 12 24 12C17.4 12 12 17.4 12 24C12 17.4 6.6 12 0 12C6.6 12 12 6.6 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.ai-note strong.gemini { font-weight: 700; }

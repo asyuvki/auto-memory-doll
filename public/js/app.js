@@ -557,20 +557,21 @@
   const postage = document.querySelector('.postage');
   postage.addEventListener('animationend', () => postage.classList.remove('stamp'));
   const OFFICIAL_SITE = 'https://tv.violet-evergarden.jp/';
+  const REPO_SITE = 'https://github.com/asyuvki/auto-memory-doll';
+  // The Violet stamp opens the official site; the Calmity polaroid (easter egg) opens the project on GitHub.
   function openOfficial() {
-    if (!postage.classList.contains('show') || postage.classList.contains('calm')) return;
-    window.open(OFFICIAL_SITE, '_blank', 'noopener');
+    if (!postage.classList.contains('show')) return;
+    window.open(postage.classList.contains('calm') ? REPO_SITE : OFFICIAL_SITE, '_blank', 'noopener');
   }
   postage.addEventListener('click', openOfficial);
   postage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOfficial(); } });
-  // Easter egg: the "yo calm" letter gets the Calmity photo instead of the Violet stamp (and it isn't a link).
+  // Easter egg: the "yo calm" letter gets the Calmity photo instead of the Violet stamp (it links to GitHub instead).
   const STAMP = { src: postage.getAttribute('src'), alt: postage.alt, title: postage.title };
   function setPostage(calm) {
     postage.classList.toggle('calm', calm);
     postage.src = calm ? 'assets/decals/calm.png' : STAMP.src;
-    postage.alt = calm ? 'Calmity' : STAMP.alt;
-    postage.title = calm ? 'Calmity' : STAMP.title;
-    if (calm) postage.removeAttribute('role'); else postage.setAttribute('role', 'link');
+    postage.alt = calm ? 'Calmity, links to Auto Memory Doll on GitHub' : STAMP.alt;
+    postage.title = calm ? 'Auto Memory Doll on GitHub' : STAMP.title;
   }
   const isYoCalm = t => t.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim() === 'yo calm';
   function hideSeal() { seal.classList.remove('show', 'stamp'); postage.classList.remove('show', 'stamp'); postage.tabIndex = -1; }
@@ -578,7 +579,7 @@
     postage.classList.remove('show', 'stamp');
     void postage.getBoundingClientRect();
     postage.classList.add('show');
-    postage.tabIndex = postage.classList.contains('calm') ? -1 : 0;
+    postage.tabIndex = 0;
     if (animate) {
       if (!reducedMotion) postage.classList.add('stamp');
       if (sfxOn()) setTimeout(() => SND.stamp.play(0.8), reducedMotion ? 0 : 180);

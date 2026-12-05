@@ -1,5 +1,7 @@
 # Auto Memory Doll: your personal ghostwriter
 
+[![Auto Memory Doll's writing desk](docs/screenshot.png)](https://automemorydoll-calmity.netlify.app)
+
 Developed by Asyuvki. A non-commercial fan project inspired by *Violet Evergarden* (© Kana Akatsuki / Kyoto Animation / Violet Evergarden Production Committee). Not affiliated with or endorsed by Kyoto Animation.
 
 A small website that turns rough drafts into messages that still sound like you, using Gemini's free API. Themed after Violet Evergarden.
