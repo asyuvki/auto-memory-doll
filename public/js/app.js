@@ -256,8 +256,12 @@
 
   // Keyboard clicks while typing in the draft box and the Ghostwrite boxes.
   // Like a real keyboard: letters differ only slightly (a fixed, subtle pitch per key), while the big stabilised keys
-  // (Space, Enter, Backspace, Tab) are clearly deeper and "thockier". A tiny wobble keeps fast typing from sounding looped.
-  const BIG_KEYS = { Space: [0.8, 1.15], Enter: [0.84, 1.12], NumpadEnter: [0.84, 1.12], Backspace: [0.88, 1.05], Tab: [0.9, 1.05] };
+  // (Space, Enter, Backspace, Shift, Tab, Caps Lock) are deeper and "thockier". A tiny wobble keeps fast typing from sounding looped.
+  // Every key clicks, modifiers included; holding a key down clicks only once.
+  const BIG_KEYS = {
+    Space: [0.8, 1.15], Enter: [0.84, 1.12], NumpadEnter: [0.84, 1.12], Backspace: [0.88, 1.05],
+    ShiftLeft: [0.9, 1.05], ShiftRight: [0.9, 1.05], Tab: [0.92, 1.03], CapsLock: [0.93, 1.03]
+  };
   function keyVoice(code) {
     if (BIG_KEYS[code]) return BIG_KEYS[code];
     let h = 2166136261;                                              // FNV-1a hash of the key's name, well mixed
@@ -268,13 +272,11 @@
   }
   let lastKey = 0;
   const keyClick = (e) => {
-    if (!keysOn() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;   // holding a key clicks once, like a real one
-    const k = e.key;
-    if (!(k.length === 1 || k === 'Backspace' || k === 'Delete' || k === 'Enter' || k === 'Tab')) return;
+    if (!keysOn() || e.repeat) return;   // holding a key clicks once, like a real one
     const now = performance.now();
-    if (now - lastKey < 25) return;
+    if (now - lastKey < 10) return;      // only stops exact double-fires; Shift then a letter both click
     lastKey = now;
-    const [pitch, vol] = keyVoice(e.code || (k === ' ' ? 'Space' : k));
+    const [pitch, vol] = keyVoice(e.code || (e.key === ' ' ? 'Space' : String(e.key)));
     SND.key.play(vol * (0.95 + Math.random() * 0.1), pitch * (0.995 + Math.random() * 0.01));
   };
   [draft, 'gwGot', 'gwTo', 'gwAbout', 'gwDetails'].forEach(el => (typeof el === 'string' ? $(el) : el).addEventListener('keydown', keyClick));
