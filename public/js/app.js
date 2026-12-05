@@ -937,7 +937,11 @@
   function markSelected() {
     const order = visibleLetters();
     const sorted = [...order.filter(x => x.star), ...order.filter(x => !x.star)];
-    lettersList.querySelectorAll('.l-open').forEach((b, i) => b.setAttribute('aria-current', String(sorted[i] && sorted[i].t === selectedT)));
+    lettersList.querySelectorAll('.l-item').forEach((row, i) => {
+      const on = !!(sorted[i] && sorted[i].t === selectedT);
+      row.classList.toggle('on', on);   // the highlight covers the whole row, star and bin included
+      row.querySelector('.l-open').setAttribute('aria-current', String(on));
+    });
   }
   function selectLetter(t, fromClick) {
     selectedT = t;
@@ -979,10 +983,10 @@
     headEl.append(back, label, actions);
     lettersRead.appendChild(headEl);
 
-    // What you wrote: the Polish draft, or the Ghostwrite answers
+    // Your input: the Polish draft, or the Ghostwrite answers
     const src = document.createElement('details'); src.className = 'read-source';
     const sum = document.createElement('summary');
-    sum.textContent = item.fields ? 'Your answers' : 'What you wrote';
+    sum.textContent = 'Your input';
     src.appendChild(sum);
     if (item.fields) {
       const dl = document.createElement('dl');
@@ -1062,12 +1066,21 @@
     $('infoNav').querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec));
     $('infoJump').value = sec;
   }
+  // While a contents click is still scrolling, the clicked section keeps the highlight: the sections passed on the way
+  // don't take it over, so clicking back and forth doesn't flicker. Scrolling yourself (wheel, touch, keys) frees it.
+  let infoLock = null, lockTimer = 0;
+  const releaseInfo = () => { infoLock = null; clearTimeout(lockTimer); };
+  const holdInfo = (ms) => { clearTimeout(lockTimer); lockTimer = setTimeout(releaseInfo, ms); };
   function goInfo(sec, smooth) {
     const el = $('info-' + sec); if (!el) return;
     history.replaceState(null, '', '#info/' + sec);
+    infoLock = sec; holdInfo(400);   // freed once the scroll has been still for a moment
     el.scrollIntoView({ block: 'start', behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
     markInfo(sec);
   }
+  window.addEventListener('scroll', () => { if (infoLock) holdInfo(160); }, { passive: true });
+  ['wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, releaseInfo, { passive: true }));
+  window.addEventListener('keydown', (e) => { if (['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' '].includes(e.key)) releaseInfo(); });
   document.querySelectorAll('#infoPage a[href^="#info/"]').forEach(a => a.addEventListener('click', (e) => {
     e.preventDefault();
     const sec = a.getAttribute('href').split('/')[1];
@@ -1079,13 +1092,13 @@
     const io = new IntersectionObserver((entries) => {
       entries.forEach(en => seen.set(en.target, en.isIntersecting));
       const first = infoSecs.find(s => seen.get(s));
-      if (first && !atBottom()) markInfo(first.dataset.sec);
+      if (first && !infoLock && !atBottom()) markInfo(first.dataset.sec);
     }, { rootMargin: '-15% 0px -70% 0px' });
     infoSecs.forEach(s => io.observe(s));
   }
   // The last section is too short to reach the band above, so the very bottom of the page counts as it.
   const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-  window.addEventListener('scroll', () => { if (pageOpen === 'info' && atBottom()) markInfo(infoSecs[infoSecs.length - 1].dataset.sec); }, { passive: true });
+  window.addEventListener('scroll', () => { if (pageOpen === 'info' && !infoLock && atBottom()) markInfo(infoSecs[infoSecs.length - 1].dataset.sec); }, { passive: true });
   $('infoKeyGuide').addEventListener('click', openKeyGuide);
 
   /* ---------- Pages: Past Letters (#letters) and Info (#info) open over the writing desk ---------- */
